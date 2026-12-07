@@ -16,8 +16,9 @@
       3. format    fantomas --check over src/ and tests/.
       4. build     dotnet build Fuaran.Transport.slnx.
       5. tests     the library packed to artifacts/pack/, then the Expecto suite: the shared cases (the seam's types,
-                   the event-stream parser, the retry decision and the retry loop against a virtual sleeper), and the
-                   package cases, which read the nupkg just packed (its dependency set, its fable/ sources).
+                   byte bodies and byte streams, the event-stream parser, the retry decision and the retry loop with its
+                   classifier, against a virtual sleeper), and the package cases, which read the nupkg just packed (its
+                   dependency set, its fable/ sources) and evaluate the generated oracle project as not packable.
       6. fable     the shared cases under Fable: tests/Fuaran.Transport.Tests/Node transpiled with the repository's
                    `fable` tool (it compiles the library from its sources, by project reference) and run under Node.
                    The differential against the proved model is among them.

@@ -12,9 +12,13 @@ package, so a Fable application compiles it from source; the repository's gate r
 
 - **`HttpRequest`, `HttpResponse`, `Headers`.** Host-agnostic records over FSharp.Core and primitive types. A header
   name matches case-insensitively. A response keeps every header the host received.
+- **`HttpByteRequest`, `HttpByteResponse`, `HttpByteStream`.** The same with a body of bytes (a `Uint8Array` under
+  Fable). A byte stream is answered at its head: `Next` pulls the body chunk by chunk as it arrives, and `Abandon`
+  closes the response and the connection under it, after which no chunk is delivered.
 - **`IHttpTransport`.** What a host implements: `Send` answers the whole response; `Stream` delivers a success body to a
-  chunk callback as it arrives and answers the status and headers. `HttpTransport.ofSend` builds both from a buffering
-  send.
+  chunk callback as it arrives and answers the status and headers; `SendBytes` and `StreamBytes` are the same with byte
+  bodies, the stream as a pull reader. `HttpTransport.ofSendBytes` builds all four from a buffering byte send;
+  `HttpTransport.ofSend` builds the text members from a buffering text send.
 - **`TransportError`.** `Network`, `Transient` (a 429 or a 5xx, with the server's retry-after), `Permanent` and
   `Refused` (a local outbound budget said no). `TransportError.classify` reads a non-success response; the HTTP errors
   keep the whole response, so its headers reach the caller.
@@ -25,7 +29,11 @@ package, so a Fable application compiles it from source; the repository's gate r
 - **`RetryLoop.run` and `HttpCall`.** The one retry loop, a thin driver over the decision. Its clock, sleep, jitter
   source and cancellation are a `RetryHost` argument (`RetryHost.system token` is the real one). It honours the
   server's retry-after, stops when cancelled (also during a sleep), keeps to the call's overall deadline, never retries
-  once a streaming response has delivered a chunk, and sends the call's idempotency key on every attempt.
+  once a streaming response has delivered a chunk, and sends the call's idempotency key on every attempt. A call reads
+  each non-success response through a classifier: `TransportError.classify` for `send` and `stream`, the caller's own
+  for `sendWith` and `streamWith`, so a caller can say that a given response is, or is not, worth another attempt.
+  `HttpCall.sendBytes` and `streamBytes` run a byte call (`HttpByteCall`); a stream is answered at a success head and
+  is never sent again after it.
 
 ```fsharp
 open System.Threading
@@ -59,7 +67,9 @@ wait is never shorter than the server's retry-after or the rate-limit floor, rea
 bounds it (a wait ends at or
 before the deadline, the sequence of decisions makes at most the policy's attempts, and on a host whose clock and
 sleeper keep time the waits sum to at most the deadline); and it stops on the declared conditions, in the declared
-order. No arithmetic in the model can overflow.
+order. No arithmetic in the model can overflow. The decision reads a failure through its retry class, its retry-after
+and whether it is a 429 with none, and nothing else, so the theorems about the decision hold for any classifier a
+caller supplies.
 
 The theorems are about the model. What ties the model to the code that ships is a differential: the model's extraction
 runs beside `RetryDecision.decide`, `TransportError.classify` and `RetryLoop.run` over generated inputs, on .NET and

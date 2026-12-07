@@ -205,3 +205,100 @@ differential found three departures from D4, each first shown red by a test and 
 brought to it. So the version moves to 0.1.1, a fix, although `STABILITY.md` counts a change in what the decision
 answers as breaking: that rule is read here as being about the documented answer. The spans at which .NET's answer
 moves are longer than any call waits; the Fable ones raised.
+
+## D11 — A byte body is a second pair of members, not a body that is text or bytes (2026-12-07, fuaran-core#785)
+
+**Decided.** `IHttpTransport` gains `SendBytes` and `StreamBytes`, over `HttpByteRequest`, `HttpByteResponse` and
+`HttpByteStream`; `Send`, `Stream`, `HttpRequest` and `HttpResponse` are unchanged. This changes D1's "a body is text":
+a body is text or bytes, chosen by the member called. A binary profile's bodies are bytes, and a caller that had only
+the text members had to bring an egress of its own beside its transport.
+
+**Considered: one body that is text or bytes** (a union in `HttpRequest.Body` and `HttpResponse.Body`). Rejected: it
+changes the type of a field of both records, which breaks every caller that builds a request or reads a response,
+where a new member breaks only a host that implements the seam; and the response half still needs the caller to say,
+per request, which kind of body it wants back, which a member says by being called.
+
+**The new records are written qualified** (`[<RequireQualifiedAccess>]`, `{ HttpByteRequest.Method = ... }`): they
+share their labels with the text records, and an unqualified record expression must keep inferring the text record it
+inferred before.
+
+**A buffering host supplies either.** `HttpTransport.ofSendBytes` builds a whole transport over a byte send: the text
+members encode a request's body as UTF-8 and read a response's body as UTF-8 text (`HttpByteResponse.toText`), which
+is exact for every text, so a host that can send bytes needs nothing else. `HttpTransport.ofSend` keeps building a
+transport over a text send, and its byte members raise `NotSupportedException`: bytes that are not UTF-8 have no text,
+and sending a lossy reading of them would corrupt the body without a word. Considered: carrying the bytes through the
+text send when they happen to be UTF-8. Rejected: the bytes would travel or fail by their content, not by the caller's
+choice of transport.
+
+**A body read as text reads the same on both hosts.** Fable decodes UTF-8 with the platform's decoder, which drops a
+leading byte order mark; .NET's keeps it. `toText` skips it on .NET, so both answer what the web platform answers; a
+sequence that is not UTF-8 reads as U+FFFD on both.
+
+**In a browser** a host supplies bytes as `Uint8Array`, which is what Fable compiles `byte[]` to: `fetch` with the
+`Uint8Array` as the body, `new Uint8Array(await response.arrayBuffer())` for a whole body, and for a stream
+`response.body.getReader()`, whose `read()` answers `Uint8Array` chunks as they arrive. No copy and no encoding stands
+between the platform and the seam.
+
+**Version.** D2 called a new member of the interface an additive change. It is not: every host that implements the
+interface stops compiling, which `STABILITY.md` counts as breaking. So this version is 0.2.0.
+
+## D12 — A byte stream is answered at its head, read by pulling, and abandoned by the caller (2026-12-07, fuaran-core#785)
+
+**Decided.** `StreamBytes` answers as soon as the status and headers have arrived, with `HttpByteStream`: `Next` pulls
+the next chunk of the body (`None` at its end), and `Abandon` closes the response and the connection under it. It is
+the shape both platforms offer: on .NET, `HttpCompletionOption.ResponseHeadersRead`, the content stream read chunk by
+chunk, and the response disposed; in a browser, the reader of `response.body`, cancelled, with the request's
+`AbortController` aborted.
+
+**Why not a chunk callback, as the text stream is (D2).** A caller of a stream needs the status and headers before the
+first chunk, to know what it is reading; the text stream answers them after the last. A callback also gives the
+caller no say in the pace: a pull reader built on a synchronous callback must buffer what arrives faster than it is
+read, and one built on an asynchronous callback needs a hand-off between two continuations on every chunk. A pull
+reader is read directly, and holds no more than the chunk it answers. The text stream is unchanged for the callers
+that use it.
+
+**The library holds the reader's guarantees** (`HttpByteStream.guard`), so no caller depends on each host keeping them:
+no empty chunk is answered; once the body has ended, or the stream been abandoned, `Next` answers `None` without asking
+the host; a chunk the host answers after `Abandon` is dropped, and a read that fails after it answers `None`, because
+the failure is the close the caller asked for; the host's `Abandon` is reached once however often, and from whatever
+thread, the caller calls it.
+
+**How it meets `Async` cancellation.** `Abandon` is a plain function and needs no token: a caller calls it when it has
+read enough, from any thread. The guard links the two the other way: a computation awaiting `Next` that is cancelled
+abandons the stream, so the pending read ends and the connection closes, and the computation ends as a cancelled
+`Async` does. Abandoning cancels nothing of the caller's: a computation awaiting `Next` is answered `None`.
+
+**Never retried once answered.** `HttpCall.streamBytes` retries under the policy until a response with a success
+status arrives, reading a failed one whole, closing it and classifying it, and answers the stream at that head. The
+call is then over: abandoning the stream, or a failure reading it, sends nothing again. The text stream's rule, never
+retried once a chunk was delivered, is the same rule seen from a caller that is handed chunks rather than a reader.
+
+## D13 — The classifier is an argument of a call, and the proved decision is stated over its answer (2026-12-07, fuaran-core#785)
+
+**Decided.** `HttpCall.sendWith` and `HttpCall.streamWith` take the function that reads a non-success response as the
+attempt's error; `send` and `stream` pass `TransportError.classify` and answer as they did. `HttpCall.sendBytes` and
+`streamBytes` take one too, handed the response as its text. A 2xx is a success and never reaches the classifier. A
+caller that knows a 500 carries a final outcome, or that a 429 it can read is not to be retried, answers `Permanent`
+for it; one that knows a given 404 is transient answers `Transient`, with the wait it wants.
+
+**Considered: a classifier field on `HttpCall`.** Rejected: a record holding a function loses structural equality,
+and a new field breaks every construction of the record. **Considered: a function answering a retry-worthy flag.**
+Rejected: the decision reads the server's retry-after and the rate-limit floor too, and the error keeps the response
+for the caller; `TransportError` already says all of it.
+
+**The model.** The decision and a run were already stated over an arbitrary failure, so every theorem about them held
+for any classifier's answer; what the model did not say was what of that answer the decision reads.
+`decide_reads_only_the_answer` says it: the failure's retry class, its retry-after and whether it is a 429 with none,
+and nothing else. The theorems that name `classify` are about the default classifier, and the model's header now says
+which are which. The differential generates the answers only a caller's classifier gives (a 5xx read as permanent, a
+4xx as transient), holds the shipped decision to the new theorem as a law, and refuses a decision that re-reads the
+status in place of the answer, which a corpus of the default classifier's answers could not tell from the shipped one.
+The extraction does not change. `proofs.json` records the loop's use of the classifier as tested, not proved.
+
+## D14 — The generated oracle project is not packable (2026-12-07, fuaran-core#785)
+
+**Decided.** `Directory.Build.props` sets `IsPackable` false for `proofs/oracle/Custard.fsproj`, the way it already
+holds the oracle's FSharp.Core reference: the project file is held as the prover wrote it, so the property is set from
+outside. The oracle ships nothing; a tool that lists a repository's packable projects to see what a release changes
+listed it as a surface with no record. A package case evaluates the property and holds it, and holds that the pack
+stage writes the library's package alone.

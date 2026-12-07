@@ -10,7 +10,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <IsPackable>true</IsPackable>
     <PackageId>Fuaran.Transport</PackageId>
-    <Description>Fuaran.Transport: the HTTP seam, declared once. A host-agnostic request and response, the transport interface a host implements (a buffered send and a streaming send that delivers the body by chunk), the transport error that keeps the server's retry-after, one incremental event-stream parser, a pure and total retry decision, and the one retry loop over it, whose sleep, clock, jitter source and cancellation are arguments. FSharp.Core only; Fable-clean.</Description>
+    <Description>Fuaran.Transport: the HTTP seam, declared once. A host-agnostic request and response, the transport interface a host implements (a buffered send and a streaming send, each with a text or a byte body, the byte stream read by pulling and abandoned by the caller), the transport error that keeps the server's retry-after, one incremental event-stream parser, a pure and total retry decision, and the one retry loop over it, whose sleep, clock, jitter source, cancellation and response classifier are arguments. FSharp.Core only; Fable-clean.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageTags>fsharp;fable;fuaran;http;transport;retry;server-sent-events</PackageTags>
   </PropertyGroup>

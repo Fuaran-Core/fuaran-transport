@@ -6,8 +6,9 @@ first.
 ## How a change moves the version
 
 The public surface is every public type and module of the package: `Headers`, `HttpRequest`, `HttpResponse`,
-`IHttpTransport`, `HttpTransport`, `TransportError`, `ServerEvent`, `EventStreamState`, `EventStream`, `RetryPolicy`,
-`StopReason`, `RetryDecision`, `RetryInput`, `RetryHost`, `RetryFailure`, `RetryLoop`, `HttpCall`.
+`HttpByteRequest`, `HttpByteResponse`, `HttpByteStream`, `IHttpTransport`, `HttpTransport`, `TransportError`,
+`ServerEvent`, `EventStreamState`, `EventStream`, `RetryPolicy`, `StopReason`, `RetryDecision`, `RetryInput`,
+`RetryHost`, `RetryFailure`, `RetryLoop`, `HttpCall`, `HttpByteCall`.
 
 - **A new case of a closed union** (`TransportError`, `StopReason`, `RetryDecision`) breaks every exhaustive match over
   it, and **a new field of a record** breaks every construction of it. Both are breaking, though both are additions,
@@ -15,10 +16,36 @@ The public surface is every public type and module of the package: `Headers`, `H
 - **A new member of `IHttpTransport`** breaks every host's implementation: breaking.
 - **A change to what the retry decision answers for an input it already accepted** changes every caller's behaviour:
   breaking, and recorded in `DECISIONS.md`.
+- **A correction** brings the implementation to what its documentation already said, on inputs where it departed from
+  it, with the public surface unchanged name for name: a fix, which moves the patch version. 0.1.1 was one (D10).
 - **A new function beside the existing ones,** or a new field in the opaque `EventStreamState`, is additive.
 
 A draft slot (untagged, unpublished) carries an additive change without moving its number; a change of a higher class
 than the slot already holds advances it.
+
+## 0.2.0
+
+Breaking, cut by fuaran-core#785. A draft slot: untagged and unpublished. `IHttpTransport` gains two members, so every
+host that implements it must add them; the table above counts that as breaking, which moves the minor version on 0.x.
+Callers of the existing functions change nothing: `Send`, `Stream`, `HttpCall.send`, `.stream` and `.events` answer as
+in 0.1.1. It holds:
+
+- **Byte bodies each way** (DECISIONS D11). `HttpByteRequest` (`post`, `withHeader`, `ofText`) and `HttpByteResponse`
+  (`isSuccess`, `toText`), and `IHttpTransport.SendBytes`. `HttpTransport.ofSendBytes` builds a whole transport over a
+  buffering byte send, its text members through UTF-8; `HttpTransport.ofSend`'s byte members raise
+  `NotSupportedException`.
+- **A byte stream that can be abandoned** (D12). `IHttpTransport.StreamBytes` answers an `HttpByteStream` at its head:
+  `Next` pulls the body chunk by chunk and `Abandon` closes it. `HttpByteStream.guard` holds the reader's guarantees:
+  no empty chunk, no chunk after `Abandon`, the host's `Abandon` reached once, and a cancelled read abandons the
+  stream.
+- **A classifier on a call** (D13). `HttpCall.sendWith` and `.streamWith` take the function that reads a non-success
+  response as the attempt's error; `send` and `stream` pass `TransportError.classify`. `HttpByteCall` (`ofRequest`),
+  `HttpCall.byteRequest`, `.sendBytes` and `.streamBytes` run a byte call under the retry loop; a stream is answered at a
+  success head and never retried after it.
+- **The model** states the decision over the classifier's answer (`decide_reads_only_the_answer`), and the differential
+  generates the answers a caller's classifier may give. The generated oracle project is not packable (D14).
+
+Dependencies: FSharp.Core 10.1.300, unchanged.
 
 ## 0.1.1
 
