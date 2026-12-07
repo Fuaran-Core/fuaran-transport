@@ -25,7 +25,7 @@ than the slot already holds advances it.
 
 ## 0.2.0
 
-Breaking, cut by fuaran-core#785. A draft slot: untagged and unpublished. `IHttpTransport` gains two members, so every
+Breaking, cut by fuaran-core#785. Released: tagged `v0.2.0` and published to nuget.org on 2026-12-07. `IHttpTransport` gains two members, so every
 host that implements it must add them; the table above counts that as breaking, which moves the minor version on 0.x.
 Callers of the existing functions change nothing: `Send`, `Stream`, `HttpCall.send`, `.stream` and `.events` answer as
 in 0.1.1. It holds:

@@ -24,8 +24,8 @@
          written to be clean with nullness checking on, which leaves it clean with it off. -->
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
-    <!-- The version the package ships at. 0.2.0 is a DRAFT slot: untagged and unpublished; 0.1.1 is tagged and
-         published. STABILITY.md heads the slot and records what it holds. -->
+    <!-- The version the package ships at. STABILITY.md heads each version, says whether it is a draft slot or
+         released, and records what it holds. -->
     <Version>0.2.0</Version>
     <Authors>Andrew J. Willshire</Authors>
     <Company>Diametrical Ltd</Company>
