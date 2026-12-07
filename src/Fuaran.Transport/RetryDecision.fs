@@ -106,17 +106,35 @@ module RetryDecision =
     [<Literal>]
     let MaxMilliseconds = 922_337_203_685_477L
 
-    /// The longest span the decision reads; the deadline of a call that has none.
-    let longest: TimeSpan = TimeSpan.FromMilliseconds(float MaxMilliseconds)
+    /// A span of `ms` whole milliseconds, exactly, for `ms` in [0, MaxMilliseconds]. On .NET the span is built from
+    /// its tick count: a double holds neither every millisecond count this long nor its ticks.
+    let private ofMs (ms: int64) : TimeSpan =
+#if FABLE_COMPILER
+        TimeSpan.FromMilliseconds(float ms)
+#else
+        TimeSpan.FromTicks(ms * TimeSpan.TicksPerMillisecond)
+#endif
 
-    /// A span in whole milliseconds, truncated toward zero; a negative span reads as zero.
+    /// The longest span the decision reads; the deadline of a call that has none.
+    let longest: TimeSpan = ofMs MaxMilliseconds
+
+    /// A span in whole milliseconds, truncated toward zero; a negative span reads as zero, and a span past `longest`
+    /// as `longest`. Exact at every span: on .NET it divides the tick count. Under Fable a span is a double of
+    /// milliseconds, which is compared before it is converted, so a span past the 64-bit range, an infinite one and
+    /// one that is not a number are read (as `longest`, `longest` and zero) rather than wrapped or raised on.
     let toMs (span: TimeSpan) : int64 =
+#if FABLE_COMPILER
+        let ms = span.TotalMilliseconds
+
+        if ms >= float MaxMilliseconds then MaxMilliseconds
+        elif ms >= 1.0 then int64 ms
+        else 0L
+#else
         if span <= TimeSpan.Zero then
             0L
         else
-            min MaxMilliseconds (int64 span.TotalMilliseconds)
-
-    let private ofMs (ms: int64) : TimeSpan = TimeSpan.FromMilliseconds(float ms)
+            min MaxMilliseconds (span.Ticks / TimeSpan.TicksPerMillisecond)
+#endif
 
     /// The backoff after `attempt` failed attempts, before jitter: `InitialBackoff` doubled `attempt - 1` times, capped
     /// at `MaxBackoff`. An attempt below 1 reads as 1.

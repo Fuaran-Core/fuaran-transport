@@ -20,10 +20,25 @@ The public surface is every public type and module of the package: `Headers`, `H
 A draft slot (untagged, unpublished) carries an additive change without moving its number; a change of a higher class
 than the slot already holds advances it.
 
-## 0.1.0 — draft
+## 0.1.1 — draft
 
-The first version, cut by fuaran-core#769. Untagged and unpublished: the release is requested, and the tag and the
-publish are recorded acts. It holds:
+A correction, cut by fuaran-core#777. Untagged and unpublished: the release is requested. The public surface is that
+of 0.1.0, name for name. It holds one fix (DECISIONS D10):
+
+- **`RetryDecision.toMs`, `RetryDecision.longest` and the span of a `Wait` are exact.** 0.1.0 read a span, and built
+  a wait, through a double of milliseconds. On .NET that was off by one millisecond for some spans longer than about
+  thirty years, so a wait could be a millisecond shorter than the server's retry-after, and `longest` was 336 ticks
+  short of `MaxMilliseconds`. Under Fable a span past the 64-bit range read as a negative count, and an infinite span
+  or one that is not a number raised, where the decision is documented to raise for no input. Every span now reads
+  as the documented whole milliseconds, truncated toward zero and saturating at `longest`, on both hosts.
+
+This changes what the decision answers only for inputs on which 0.1.0 departed from its own documentation, so it is
+recorded as a fix and not as a change of contract. The decision and the classifier are now held to a checked model
+(`proofs.json`); the proof leg ships nothing in the package.
+
+## 0.1.0
+
+The first version, cut by fuaran-core#769 and tagged `v0.1.0`. It holds:
 
 - The seam: `HttpRequest`, `HttpResponse`, `Headers` (`sameName`, `tryFind`, `set`), `HttpRequest.post`, `.get`,
   `.withHeader`, `HttpResponse.isSuccess`, `.tryHeader`, and `IHttpTransport` with `Send` and `Stream`, and
