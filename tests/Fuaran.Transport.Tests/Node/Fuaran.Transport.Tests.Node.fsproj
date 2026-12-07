@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The suite under Fable: the shared cases over the library, which this project reaches by project reference, so
+       Fable compiles the library's own sources under this project's properties. `pwsh ./run.ps1`'s fable stage
+       transpiles it with the repository's `fable` tool and runs Main.js under Node. Builds on .NET too, so the solution
+       build type-checks it. Never packed. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Shared/Check.fs" />
+    <Compile Include="../Shared/Virtual.fs" />
+    <Compile Include="../Shared/ErrorTests.fs" />
+    <Compile Include="../Shared/EventStreamTests.fs" />
+    <Compile Include="../Shared/DecisionTests.fs" />
+    <Compile Include="../Shared/LoopTests.fs" />
+    <Compile Include="Main.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../src/Fuaran.Transport/Fuaran.Transport.fsproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="FSharp.Core" />
+  </ItemGroup>
+</Project>

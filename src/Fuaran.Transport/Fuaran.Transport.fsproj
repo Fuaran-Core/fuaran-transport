@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Fuaran.Transport: the HTTP seam. The request, the response and the transport interface a host implements, the
+    transport error and its classifier, a streaming response with its one event-stream parser, the pure retry decision
+    and the one retry loop over it. It references FSharp.Core and nothing else (DECISIONS.md D1). Fable-clean: the source
+    ships under fable/ in the package (Directory.Build.props), and the gate runs the suite under Fable.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>true</IsPackable>
+    <PackageId>Fuaran.Transport</PackageId>
+    <Description>Fuaran.Transport: the HTTP seam, declared once. A host-agnostic request and response, the transport interface a host implements (a buffered send and a streaming send that delivers the body by chunk), the transport error that keeps the server's retry-after, one incremental event-stream parser, a pure and total retry decision, and the one retry loop over it, whose sleep, clock, jitter source and cancellation are arguments. FSharp.Core only; Fable-clean.</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>fsharp;fable;fuaran;http;transport;retry;server-sent-events</PackageTags>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="../../README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Http.fs" />
+    <Compile Include="TransportError.fs" />
+    <Compile Include="EventStream.fs" />
+    <Compile Include="RetryDecision.fs" />
+    <Compile Include="RetryLoop.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="FSharp.Core" />
+  </ItemGroup>
+</Project>

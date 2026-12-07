@@ -1,0 +1,9 @@
+<Project>
+  <ItemGroup>
+    <!-- The library references FSharp.Core and nothing else (DECISIONS.md D1); a test pins the package's dependency
+         set. -->
+    <PackageVersion Include="FSharp.Core" Version="10.1.300" />
+    <!-- TEST-ONLY. -->
+    <PackageVersion Include="Expecto" Version="10.2.3" />
+  </ItemGroup>
+</Project>

@@ -7,3 +7,4 @@ obj/
 artifacts/
 fable_modules/
 node_modules/
+output/
