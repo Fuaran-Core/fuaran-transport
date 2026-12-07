@@ -1,0 +1,39 @@
+{
+  "kind": "proofModules",
+  "subject": "Fuaran.Transport",
+  "$comment": "The proof leg's ROSTER, and the only one: proofs/check.ps1 reads the modules it checks from this array, in its order, so a model follows every module it opens; on the custard leg the order is also part of the committed oracle's bytes. Each entry's `kind` is `extracted` (checked, extracted to proofs/oracle/, diffed) or `proofOnly` (checked only), and `opens` lists the registered modules its code references. What the leg COSTS, per module: every green CHECK line prints the module's measured seconds beside `budgetSeconds`, and an overshoot is a recorded COST finding, never a red leg. How the leg reads every number here is stated once, in the kit engine's header. This is NOT proofs.json: a wall-clock budget is a claim at none of the ladder's levels.",
+  "seeding": {
+    "rule": "budgetSeconds = max(2 x the slowest observed cold-cache run, minimumBudgetSeconds), rounded up to the next 10s.",
+    "toleranceFactor": 2,
+    "minimumBudgetSeconds": 20,
+    "$comment": "The tolerance is applied ONCE, here, when a number is seeded; the leg multiplies nothing. Seeded from the slowest cold run observed on the development machine during Phase 777, with --quake 3; the model checks in well under the floor, so its budget is the floor."
+  },
+  "cachedRead": {
+    "rule": "thresholdSeconds = about twice the slowest CACHED read you measure on the pinned prover; appliesFromFastestSeconds = three times the threshold.",
+    "thresholdSeconds": 1.0,
+    "appliesFromFastestSeconds": 3,
+    "$comment": "The kit template's numbers, kept; re-seed from a measured cached read when the model's cold check moves well past the appliesFrom floor."
+  },
+  "contentionSeeding": {
+    "rule": "threshold = a number above the median ratio of a measured QUIET pass on the SLOWEST machine that runs this leg, and at or below the median ratio of the contention worth naming.",
+    "threshold": 0.8,
+    "minimumSamples": 3,
+    "minimumSeconds": 5,
+    "quietFactor": "not yet measured: one module cannot contribute the three samples a label needs",
+    "quietPhase": "fuaran-core#777",
+    "$comment": "The kit template's numbers, kept until this leg has enough modules for a label to mean anything."
+  },
+  "modules": [
+    {
+      "module": "RetryModel",
+      "kind": "extracted",
+      "opens": [],
+      "budgetSeconds": 20,
+      "measuredSeconds": 0,
+      "fastestSeconds": 0,
+      "fastestPhase": "fuaran-core#777",
+      "phase": "fuaran-core#777",
+      "note": "The error classifier and the retry decision over whole milliseconds, with every arithmetic operation a checked 64-bit operator, and the run of decisions over one call's failures. Linear arithmetic over large constants throughout; the two non-linear facts (the rate-limit floor's guard, the backoff's closed form) are supplied by named lemmas, never searched for. Fuel 0 by default, fuel 1 where a list or the backoff loop unfolds, fuel 2 on the one lemma that unfolds a run twice."
+    }
+  ]
+}

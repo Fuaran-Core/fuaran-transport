@@ -1,9 +1,14 @@
 <Project>
   <PropertyGroup>
-    <!-- Central package versions (Directory.Packages.props) for every project of this repository. -->
-    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
-    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <WarningsAsErrors>$(WarningsAsErrors);FS0025</WarningsAsErrors>
+    <!-- Central package versions (Directory.Packages.props) for every project of this repository except the proof
+         oracle: proofs/oracle/Custard.fsproj is written by the prover and held byte for byte, so it carries its own
+         FSharp.Core reference and nothing here may inject into it. -->
+    <ManagePackageVersionsCentrally Condition="'$(MSBuildProjectName)' != 'Custard'">true</ManagePackageVersionsCentrally>
+    <!-- Warnings are errors in the code this repository writes. The generated oracle is exempt: its matches are total
+         by proof, not by syntax, and the proof leg itself drops FS0025 from its #nowarn line so an incomplete match
+         is seen there rather than hidden. -->
+    <TreatWarningsAsErrors Condition="'$(MSBuildProjectName)' != 'Custard'">true</TreatWarningsAsErrors>
+    <WarningsAsErrors Condition="'$(MSBuildProjectName)' != 'Custard'">$(WarningsAsErrors);FS0025</WarningsAsErrors>
     <WarnOn>3390;$(WarnOn)</WarnOn>
     <!-- Nullness on: the library's source is also compiled by its Fable consumers under THEIR properties, so it is
          written to be clean with nullness checking on, which leaves it clean with it off. -->
@@ -25,7 +30,7 @@
   </PropertyGroup>
   <!-- Fable source distribution: a packable project ships its source and project file under fable/ in the package, so
        a Fable-compiled consumer compiles the package from source beside the lib/ assembly. -->
-  <ItemGroup Condition="'$(IsPackable)' == 'true' And '$(MSBuildProjectExtension)' == '.fsproj'">
+  <ItemGroup Condition="'$(IsPackable)' == 'true' And '$(MSBuildProjectExtension)' == '.fsproj' And '$(MSBuildProjectName)' != 'Custard'">
     <Content Include="$(MSBuildProjectFile)" PackagePath="fable/" />
     <Content Include="*.fs" PackagePath="fable/" />
   </ItemGroup>

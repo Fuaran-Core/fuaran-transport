@@ -5,3 +5,6 @@ artifacts/
 output/
 fable_modules/
 node_modules/
+# proofs/oracle/ is what the prover writes, held byte for byte; the Fable stand-in is cut from it by the leg.
+proofs/oracle/
+tests/Fuaran.Transport.Tests/Fable/FStarCustard.fs

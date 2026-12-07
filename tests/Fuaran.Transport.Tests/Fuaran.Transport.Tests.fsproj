@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    The test host on .NET: the shared cases (Shared/, which Node/ runs under Fable too) and the package cases, which
-    read the nupkg the gate's pack stage writes to artifacts/pack/ and fail when it is absent. Expecto; `pwsh ./run.ps1`
-    packs, then runs it.
+    The test host on .NET: the shared cases (Shared/, which Node/ runs under Fable too), the package cases, which
+    read the nupkg the gate's pack stage writes to artifacts/pack/ and fail when it is absent, and the two families the
+    proof leg selects by filter: Proofs.Oracle (the differential against the extracted model, which this project
+    reaches by reference to the generated proofs/oracle/Custard.fsproj) and Proofs.Ladder (proofs.json held to the
+    tree). Expecto; `pwsh ./run.ps1` packs, then runs it.
 -->
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
@@ -18,11 +20,16 @@
     <Compile Include="Shared/EventStreamTests.fs" />
     <Compile Include="Shared/DecisionTests.fs" />
     <Compile Include="Shared/LoopTests.fs" />
+    <!-- The model's fingerprint: one file, compiled here, by the Fable oracle and by the Node runner. -->
+    <Compile Include="Fable/OracleFingerprint.fs" />
+    <Compile Include="Shared/RetryDifferential.fs" />
     <Compile Include="PackageTests.fs" />
+    <Compile Include="Ladder.fs" />
     <Compile Include="Program.fs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Fuaran.Transport/Fuaran.Transport.fsproj" />
+    <ProjectReference Include="../../proofs/oracle/Custard.fsproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="FSharp.Core" />

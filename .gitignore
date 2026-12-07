@@ -8,3 +8,9 @@ artifacts/
 fable_modules/
 node_modules/
 output/
+# The proof kit: the prover install, the materialised asset and the checked-module cache are not source.
+proofs/.fstar/
+proofs/.kit/
+proofs/obj/
+# The Fable oracle the proof leg runs: generated JavaScript.
+tests/Fuaran.Transport.Tests/Fable/output/

@@ -2,7 +2,9 @@
   <!-- The suite under Fable: the shared cases over the library, which this project reaches by project reference, so
        Fable compiles the library's own sources under this project's properties. `pwsh ./run.ps1`'s fable stage
        transpiles it with the repository's `fable` tool and runs Main.js under Node. Builds on .NET too, so the solution
-       build type-checks it. Never packed. -->
+       build type-checks it. The differential against the proved model runs here too: the extraction is compiled
+       from source, over the stand-in for the prover's support library that the proof leg derives and holds in ../Fable.
+       Never packed. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
@@ -15,6 +17,10 @@
     <Compile Include="../Shared/EventStreamTests.fs" />
     <Compile Include="../Shared/DecisionTests.fs" />
     <Compile Include="../Shared/LoopTests.fs" />
+    <Compile Include="../Fable/FStarCustard.fs" />
+    <Compile Include="../../../proofs/oracle/RetryModel.fs" />
+    <Compile Include="../Fable/OracleFingerprint.fs" />
+    <Compile Include="../Shared/RetryDifferential.fs" />
     <Compile Include="Main.fs" />
   </ItemGroup>
   <ItemGroup>

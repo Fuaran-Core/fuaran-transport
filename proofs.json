@@ -1,0 +1,362 @@
+{
+  "kind": "proofs",
+  "subject": "Fuaran.Transport",
+  "$comment": "The repository's claims ladder, as data: what is PROVED, what is only TESTED, what is ASSUMED and what is POLICY, in the schema the proof kit's LADDER.md specifies. Each row says what it claims in `statement` and what it does NOT cover in `boundary`. Authored by hand; the Proofs.Ladder family in tests/Fuaran.Transport.Tests/Ladder.fs holds every row to the tree (a proved row's theorem and its supporting declarations are top-level declarations of the model it names, that model is on the roster, every lemma of a checked model is named by a row, a tested row's cases exist in its family, a file a row names exists), with a go-red fixture beside each clause. The prose stays a human act.",
+  "claims": [
+    {
+      "id": "classifier-partitions",
+      "level": "proved",
+      "statement": "The classifier answers Refused exactly when the response carries the refusal marker; otherwise Transient exactly when the status is 429 or at least 500, keeping the status and the retry-after its header reads as; otherwise Permanent, keeping the status. It never answers Network. Every error is in exactly one of the four classes, and it is retry-worthy exactly when that class is Network or Transient: so a response is retried exactly when it carries no marker and its status is 429 or at least 500.",
+      "boundary": "About the model's classify, which is handed three things: whether the marker is among the headers, the status, and the retry-after value's code units after trimming. Finding a header by name and trimming its value are not modelled (classifier-inputs-as-handed). That the shipped classifier is this function is tested, not proved (model-is-the-shipped-code).",
+      "phase": "fuaran-core#777",
+      "evidence": {
+        "theorem": "classify_partition",
+        "supporting": [
+          "retry_classes",
+          "classified_retryable"
+        ],
+        "model": "proofs/RetryModel.fst",
+        "prover": "proofs/proofs-kit.json"
+      }
+    },
+    {
+      "id": "retry-after-reads-digits",
+      "level": "proved",
+      "statement": "A retry-after value of one or more ASCII digits reads as exactly its decimal value in seconds, or as 999999999 seconds when the value is larger: saturating at every digit is saturating once at the end. An absent header, an empty value and a value with any other character read as absent.",
+      "boundary": "The value is its code units after trimming; what trimming removes is the host's. The HTTP-date form is one of the values that read as absent, by decision, not by proof (retry-after-date-form-reads-as-absent).",
+      "phase": "fuaran-core#777",
+      "evidence": {
+        "theorem": "retry_after_reads_header",
+        "supporting": [
+          "seconds_fold_saturates"
+        ],
+        "model": "proofs/RetryModel.fst",
+        "prover": "proofs/proofs-kit.json"
+      }
+    },
+    {
+      "id": "backoff-doubles-to-the-cap",
+      "level": "proved",
+      "statement": "The backoff after a number of failed attempts is the initial backoff doubled once per attempt after the first (an attempt below 1 reads as 1), capped at the backoff cap, both read in whole milliseconds. It is never above the cap, never negative, and never shrinks as attempts are made.",
+      "boundary": "Before jitter. A cap below the initial backoff is a policy the validator refuses and the decision still reads: the backoff is then the cap.",
+      "phase": "fuaran-core#777",
+      "evidence": {
+        "theorem": "backoff_closed_form",
+        "supporting": [
+          "grow_closed_form",
+          "backoff_monotone",
+          "pow2_monotone"
+        ],
+        "model": "proofs/RetryModel.fst",
+        "prover": "proofs/proofs-kit.json"
+      }
+    },
+    {
+      "id": "wait-honours-the-server",
+      "level": "proved",
+      "statement": "For EVERY jitter share, the wait lies between the largest of half the backoff, the server's retry-after and the rate-limit floor, and the largest of the whole backoff and the same two; both ends are attained and a larger share never shortens it. A Wait is that wait as a span: read in whole milliseconds it is never shorter than the server's retry-after nor than the floor; in ticks it is never shorter than a retry-after that is a whole number of milliseconds, and so never shorter than the seconds a classified response's header carried.",
+      "boundary": "A retry-after with a part of a millisecond is read truncated, so in ticks the wait can fall short of it by less than one millisecond; the classifier reads whole seconds only, so no classified response reaches that case. Holds for every share, in range or not; that the shipped floating-point jitter yields a share at all is assumed (jitter-share-in-range). Says nothing about a Stop: a retry-after that would pass the deadline is not waited out.",
+      "phase": "fuaran-core#777",
+      "evidence": {
+        "theorem": "wait_honours_server",
+        "supporting": [
+          "wait_bounds",
+          "wait_monotone_in_jitter",
+          "wait_honours_header",
+          "span_round_trip"
+        ],
+        "model": "proofs/RetryModel.fst",
+        "prover": "proofs/proofs-kit.json"
+      }
+    },
+    {
+      "id": "rate-limit-floor-saturates",
+      "level": "proved",
+      "statement": "For a 429 that carried no retry-after, under a policy with a rate-limit floor, the floor is the policy's floor in whole milliseconds times the attempts made (an attempt below 1 counts as 1), or the longest span when that product is larger. For every other failure, and under a policy with no floor, it is zero.",
+      "boundary": "The product is the mathematical one: the guard that keeps the shipped multiplication in range is what this row proves equal to it.",
+      "phase": "fuaran-core#777",
+      "evidence": {
+        "theorem": "rate_limit_floor_saturates",
+        "supporting": [
+          "scaled_floor",
+          "product_within",
+          "product_beyond"
+        ],
+        "model": "proofs/RetryModel.fst",
+        "prover": "proofs/proofs-kit.json"
+      }
+    },
+    {
+      "id": "wait-ends-within-the-deadline",
+      "level": "proved",
+      "statement": "A Wait ends at or before the deadline: the elapsed time plus the wait is at most the deadline, each read in whole milliseconds as the decision reads them. As a span the wait is no longer than the deadline, or it is zero.",
+      "boundary": "In whole milliseconds. The elapsed time is read truncated, so in ticks a wait can end up to one millisecond past the deadline. A deadline at or below zero reads as zero, and a wait of zero is still answered under it when nothing has elapsed: the one Wait such a deadline admits. One decision; the sum over a run is paced-run-waits-within-the-deadline.",
+      "phase": "fuaran-core#777",
+      "evidence": {
+        "theorem": "wait_within_deadline",
+        "model": "proofs/RetryModel.fst",
+        "prover": "proofs/proofs-kit.json"
+      }
+    },
+    {
+      "id": "stops-in-the-declared-order",
+      "level": "proved",
+      "statement": "Each stop is answered exactly when its condition holds and no earlier one does, in the fixed order: cancelled, a chunk delivered, a failure that is not retry-worthy, the attempts spent, the wait passing the deadline. A Wait is answered exactly when none holds, and it is then the wait the three-way maximum computes. The decision answers nothing else.",
+      "boundary": "The conditions are the decision's arguments: whether the caller really cancelled, or a chunk really reached it, is what the loop hands in.",
+      "phase": "fuaran-core#777",
+      "evidence": {
+        "theorem": "stop_order",
+        "model": "proofs/RetryModel.fst",
+        "prover": "proofs/proofs-kit.json"
+      }
+    },
+    {
+      "id": "run-terminates",
+      "level": "proved",
+      "statement": "Whatever the failures are, the sequence of decisions over one call makes at least the attempt it starts with and at most the policy's attempts, one attempt per wait: it terminates. Every wait of the sequence is at most the deadline in whole milliseconds, with no assumption about the clock.",
+      "boundary": "About the model's run: the decisions the loop takes, in order, without its interleaving with real time, its reading of cancellation before each attempt, or a sleep cut short (loop-drives-the-decision). A policy of fewer than one attempt still makes the first.",
+      "phase": "fuaran-core#777",
+      "evidence": {
+        "theorem": "run_is_bounded",
+        "supporting": [
+          "every_wait_within_deadline"
+        ],
+        "model": "proofs/RetryModel.fst",
+        "prover": "proofs/proofs-kit.json"
+      }
+    },
+    {
+      "id": "paced-run-waits-within-the-deadline",
+      "level": "proved",
+      "statement": "CONDITIONAL on pacing. Over a run whose clock never goes backwards and whose waits are each slept in full, the waits sum to at most the deadline less the elapsed time at the first failure, read in whole milliseconds: a caller waits no longer in total than the call's deadline.",
+      "boundary": "The hypothesis is `paced`, a checkable predicate over what the loop observed, and it is a premise about the host (clock-and-sleeper-are-paced), not something this repository proves of any host. Without it the conclusion is false: a host whose sleeper returns without the clock moving outruns the deadline, which the differential host shows.",
+      "phase": "fuaran-core#777",
+      "evidence": {
+        "theorem": "run_waits_within_deadline",
+        "supporting": [
+          "paced"
+        ],
+        "model": "proofs/RetryModel.fst",
+        "prover": "proofs/proofs-kit.json"
+      }
+    },
+    {
+      "id": "arithmetic-stays-in-range",
+      "level": "proved",
+      "statement": "No arithmetic operation the decision, the classifier's retry-after reader or the run performs leaves the signed 64-bit range (32-bit for attempt counts and code units). Every such operation in the model is one of six checked operators whose precondition is that the exact result fits; the model type-checks, so each precondition is discharged at every call. The evidence is the type of the definitions, not a separate lemma.",
+      "boundary": "Proved of the model. That the extraction performs arithmetic nowhere else is tested (arithmetic-only-through-checked-operators), and that the shipped F# performs the same operations is the differential's to show, over inputs that reach the top of the range. The jitter's floating-point product is outside it (jitter-share-in-range).",
+      "phase": "fuaran-core#777",
+      "evidence": {
+        "theorem": "decide",
+        "supporting": [
+          "add64",
+          "sub64",
+          "mul64",
+          "div64",
+          "add32",
+          "sub32",
+          "to_ms",
+          "of_ms",
+          "grow",
+          "scaled_floor",
+          "seconds_fold",
+          "run"
+        ],
+        "model": "proofs/RetryModel.fst",
+        "prover": "proofs/proofs-kit.json"
+      }
+    },
+    {
+      "id": "model-is-the-shipped-code",
+      "level": "tested",
+      "statement": "The shipped RetryDecision.decide, TransportError.classify with its retry-after reader and its two readers, and RetryLoop.run on a paced virtual host answer exactly as the extracted model does, over generated inputs that include negative spans, sub-millisecond spans, spans at the top of the range, attempt counts from below one to the largest, every failure class, NaN and out-of-range jitter, and deadlines a millisecond either side of the wait. The laws each theorem states are also read off the shipped answers without the model. On .NET and under Fable.",
+      "boundary": "Sampled, never all inputs: three seeds of 4000 decisions and 4000 responses, and 1500 scripted runs. Under Fable the generated spans are snapped to quarter milliseconds, which that host's span holds exactly. For a draw that is not an exact dyadic fraction the model is handed the share the shipped jitter computed (jitter-share-in-range).",
+      "phase": "fuaran-core#777",
+      "evidence": {
+        "family": "Proofs.Oracle",
+        "cases": [
+          "decide: the extracted model and RetryDecision.decide answer alike on every generated input",
+          "decide: the shipped decision keeps every proved law, read without the model",
+          "decide: the generated inputs reach every answer",
+          "classify: the extracted model and TransportError.classify answer alike on every generated response",
+          "classify: the shipped classifier keeps the partition and reads the retry-after, read without the model",
+          "run: the extracted run and RetryLoop.run agree on the attempts, the waits and the ending of every script",
+          "run: on the paced host every run is paced, bounded by its attempts and within its deadline",
+          "run: the scripts reach a success after retries, every stop the loop can take, and a wait",
+          "fingerprint: the extracted model answers its fixed corpus as recorded, on this host"
+        ],
+        "host": "tests/Fuaran.Transport.Tests/Shared/RetryDifferential.fs",
+        "model": "proofs/RetryModel.fst",
+        "artifact": "proofs/oracle/RetryModel.fs",
+        "seeds": [
+          "20261207",
+          "777",
+          "31"
+        ]
+      }
+    },
+    {
+      "id": "differential-can-fail",
+      "level": "tested",
+      "statement": "For each theorem family there is a decision, a classifier or a run with one rule broken, written in the test host, which the differential and the law both refuse: a decision that ignores the server's retry-after, one that never reads the deadline, one that tries the spent attempts before the failure's class, one whose rate-limit floor is an unguarded product, three broken classifiers, a model allowed one attempt more than the policy, and a host that is not paced.",
+      "boundary": "Each broken variant is one mutation; a defect of another shape is caught only if the generated inputs reach it.",
+      "phase": "fuaran-core#777",
+      "evidence": {
+        "family": "Proofs.Oracle",
+        "cases": [
+          "go-red, wait_honours_server: a decision that ignores the server's retry-after is refused by the differential and by the law",
+          "go-red, wait_within_deadline: a decision that never reads the deadline is refused by the differential and by the law",
+          "go-red, stop_order: a decision that tries the spent attempts before the failure's class is refused by the differential and by the law",
+          "go-red, rate_limit_floor_saturates: a decision whose rate-limit floor is an unguarded product is refused by the differential and by the law",
+          "go-red, classify_partition: a classifier with one rule broken is refused by the differential and by the law",
+          "go-red, run_is_bounded: a model allowed one attempt more than the policy is refused by the differential",
+          "go-red, run_waits_within_deadline: on a host that is not paced the waits outrun the deadline, and `paced` says so"
+        ],
+        "host": "tests/Fuaran.Transport.Tests/Shared/RetryDifferential.fs",
+        "model": "proofs/RetryModel.fst",
+        "artifact": "proofs/oracle/RetryModel.fs"
+      }
+    },
+    {
+      "id": "jitter-share-exercised",
+      "level": "tested",
+      "statement": "For every sampled backoff up to the longest span and every sampled draw (NaN, both infinities, negative, above one, zero, one, and fractions between), the share the shipped jitter adds to the lower half is a whole number within the upper half; and for a dyadic draw over a backoff a double multiplies exactly, it is the exact product floored.",
+      "boundary": "Sampled. This exercises the assumed rung jitter-share-in-range; it does not discharge it.",
+      "phase": "fuaran-core#777",
+      "evidence": {
+        "family": "Proofs.Oracle",
+        "cases": [
+          "jitter: the share the shipped jitter adds is a whole number within the upper half, for every draw",
+          "jitter: for a dyadic draw the shipped share is the exact product, floored"
+        ],
+        "host": "tests/Fuaran.Transport.Tests/Shared/RetryDifferential.fs"
+      }
+    },
+    {
+      "id": "span-reading-is-exact",
+      "level": "tested",
+      "statement": "On .NET a span reads as exactly its whole milliseconds at every tick count to the top of the range, the longest span is exactly the longest millisecond count, and a wait is exactly the whole milliseconds decided however long. A wait reads back as itself on both hosts.",
+      "boundary": "Named tick counts, including the ones a reading through a double got wrong. The cases under Fable (a span past the longest reads as the longest; an infinite or not-a-number span does not raise) run in the Node host only and are not listed here, since this row is held on .NET.",
+      "phase": "fuaran-core#777",
+      "evidence": {
+        "family": "Proofs.Oracle",
+        "cases": [
+          "reading: a span reads as exactly its whole milliseconds, to the top of the range",
+          "reading: the longest span is exactly MaxMilliseconds",
+          "reading: a wait is exactly the whole milliseconds decided, however long",
+          "reading: a wait reads back as itself"
+        ],
+        "host": "tests/Fuaran.Transport.Tests/Shared/RetryDifferential.fs"
+      }
+    },
+    {
+      "id": "arithmetic-only-through-checked-operators",
+      "level": "tested",
+      "statement": "The committed extraction performs integer arithmetic only inside the six checked operators: no other definition of it names an arithmetic primitive.",
+      "boundary": "A text check over the extraction's definitions; comparisons are not arithmetic and are allowed anywhere. It says nothing of the shipped F#.",
+      "phase": "fuaran-core#777",
+      "evidence": {
+        "family": "Proofs.Ladder",
+        "cases": [
+          "Proofs.Ladder: the extraction performs arithmetic only inside the checked operators",
+          "Proofs.Ladder go-red: arithmetic outside the checked operators is refused"
+        ],
+        "host": "tests/Fuaran.Transport.Tests/Ladder.fs",
+        "model": "proofs/RetryModel.fst",
+        "artifact": "proofs/oracle/RetryModel.fs"
+      }
+    },
+    {
+      "id": "jitter-share-in-range",
+      "level": "assumed",
+      "statement": "The shipped jitter computes floor(float(upper half) * draw) in floating point, with the draw clamped to [0, 1] and NaN read as 0. The model does not model doubles: it takes the result, the draw's share of the backoff's upper half in whole milliseconds, as an integer argument, and reads a share below zero as zero and one above the upper half as the upper half. Every theorem holds for every share, so what is taken on trust is only that the floating-point expression answers a whole number in that range.",
+      "boundary": "Exercised by jitter-share-exercised, over sampled draws and backoffs, and not proved. A model of IEEE 754 multiplication and floor would discharge it.",
+      "phase": "fuaran-core#777",
+      "class": "model-bridge",
+      "closes": "unscheduled",
+      "evidence": {
+        "assumption": "for every backoff the decision can compute and every double, the shipped jitter adds to the backoff's lower half a whole number of milliseconds between zero and the upper half"
+      }
+    },
+    {
+      "id": "spans-are-tick-counts",
+      "level": "assumed",
+      "statement": "The model's span is a signed 64-bit count of 100 ns ticks, which is what a .NET span is. Under Fable a span is a double of milliseconds: it holds tick counts only approximately above 2^53 quarter milliseconds, and it can hold values (infinities, NaN, magnitudes past the tick range) no tick count stands for.",
+      "boundary": "The differential under Fable feeds spans that host holds exactly, and separate cases there hold the shipped reading to saturate at the longest span and never to raise. What the decision answers for a Fable span that is not a tick count is tested at named values, not modelled.",
+      "phase": "fuaran-core#777",
+      "class": "model-bridge",
+      "closes": "unscheduled",
+      "evidence": {
+        "assumption": "a span handed to the decision is, or reads as, a signed 64-bit tick count"
+      }
+    },
+    {
+      "id": "classifier-inputs-as-handed",
+      "level": "assumed",
+      "statement": "The model's classifier is handed whether the refusal marker is present, the status, and the retry-after value's code units after trimming. The shipped classifier finds both headers by name, ignoring case, takes the first of that name, and trims the value with the host's own trim.",
+      "boundary": "Header lookup has its own cases in the suite (ErrorTests); what a host's trim removes beyond spaces and tabs is not exercised.",
+      "phase": "fuaran-core#777",
+      "class": "model-bridge",
+      "closes": "unscheduled",
+      "evidence": {
+        "assumption": "the header lookup and the trim hand the classifier the marker's presence and the retry-after value's code units as the model takes them"
+      }
+    },
+    {
+      "id": "loop-drives-the-decision",
+      "level": "assumed",
+      "statement": "The model's run is the sequence of decisions over one call's failures. The shipped loop also reads cancellation before every attempt, stops when a sleep is cut short, turns an exception from an attempt into a Network failure and marks a delivered chunk; none of that is in the model.",
+      "boundary": "The differential drives the shipped loop on a virtual host and holds its attempts, waits and ending to the model's run; the loop's other rules have their own cases in the suite (LoopTests).",
+      "phase": "fuaran-core#777",
+      "class": "model-bridge",
+      "closes": "unscheduled",
+      "evidence": {
+        "assumption": "between two decisions the loop does what its documentation says: it sleeps the wait it was answered, then attempts again"
+      }
+    },
+    {
+      "id": "clock-and-sleeper-are-paced",
+      "level": "assumed",
+      "statement": "The hypothesis of paced-run-waits-within-the-deadline: the host's clock never goes backwards and its sleeper sleeps each wait in full before the next attempt is read. On .NET the system host's clock is the stopwatch, which only runs forward. Under Fable it is the wall clock, which a system time change moves, so that host does not give this premise unconditionally.",
+      "boundary": "A premise about the caller's host, discharged by the host and by nothing here. The virtual host of the test suite gives it by construction.",
+      "phase": "fuaran-core#777",
+      "class": "premise",
+      "closes": "permanent",
+      "evidence": {
+        "assumption": "the retry host's clock is monotonic and its sleeper returns true only after the span has elapsed on that clock"
+      }
+    },
+    {
+      "id": "extractor-and-compiler-trusted",
+      "level": "assumed",
+      "statement": "The code the differential runs is the extraction the prover wrote, held byte for byte to a fresh run; every proved row stands on the prover, its extractor, the F# compiler and, under Node, the F#-to-JavaScript compiler being correct. The fingerprint holds the two hosts' runs of the extraction to one number.",
+      "boundary": "Nothing verifies that extraction or compilation preserves meaning; no row discharges it.",
+      "phase": "fuaran-core#777",
+      "class": "premise",
+      "closes": "permanent",
+      "evidence": {
+        "assumption": "the prover, its F# extraction and the compilers are correct"
+      }
+    },
+    {
+      "id": "retry-after-date-form-reads-as-absent",
+      "level": "policy",
+      "statement": "A retry-after in its HTTP-date form, and any malformed value, reads as absent, so the policy's own backoff applies: the pure classifier holds no clock to read a date against.",
+      "boundary": "A decision, recorded as D3. The theorems say what a value of digits reads as and that every other value reads as absent; they do not say that reading a date as absent is right.",
+      "phase": "fuaran-core#777",
+      "evidence": {
+        "document": "DECISIONS.md"
+      }
+    },
+    {
+      "id": "server-wait-is-bounded-by-the-deadline-not-the-cap",
+      "level": "policy",
+      "statement": "The backoff cap bounds the doubling backoff only. The server's retry-after and the rate-limit floor are never cut down to it; what bounds them is the call's deadline, past which the decision stops instead of waiting.",
+      "boundary": "A decision, recorded as D4. A call with no deadline will wait as long as a server asks, up to the longest span.",
+      "phase": "fuaran-core#777",
+      "evidence": {
+        "document": "DECISIONS.md"
+      }
+    }
+  ]
+}

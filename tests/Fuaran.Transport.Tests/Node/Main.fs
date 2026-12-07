@@ -12,6 +12,7 @@ let private failed =
     + runAll "event-stream" EventStreamTests.cases
     + runAll "decision" DecisionTests.cases
     + runAll "loop" LoopTests.cases
+    + runAll "proofs-oracle" RetryDifferential.cases
 
 if failed > 0 then
     failwithf "%d case(s) failed under Fable" failed
