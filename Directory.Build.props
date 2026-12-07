@@ -4,6 +4,12 @@
          oracle: proofs/oracle/Custard.fsproj is written by the prover and held byte for byte, so it carries its own
          FSharp.Core reference and nothing here may inject into it. -->
     <ManagePackageVersionsCentrally Condition="'$(MSBuildProjectName)' != 'Custard'">true</ManagePackageVersionsCentrally>
+    <!-- The one FSharp.Core version of this repository: Directory.Packages.props pins it for the projects written
+         here, and the line below holds the oracle's own implicit reference to it. Without that line the oracle takes
+         the FSharp.Core of whichever SDK builds it, and a newer SDK then puts it above the test host that references
+         it, which the restore refuses as a package downgrade. The generated project file is not touched. -->
+    <FSharpCoreVersion>10.1.300</FSharpCoreVersion>
+    <FSharpCoreImplicitPackageVersion Condition="'$(MSBuildProjectName)' == 'Custard'">$(FSharpCoreVersion)</FSharpCoreImplicitPackageVersion>
     <!-- Warnings are errors in the code this repository writes. The generated oracle is exempt: its matches are total
          by proof, not by syntax, and the proof leg itself drops FS0025 from its #nowarn line so an incomplete match
          is seen there rather than hidden. -->
