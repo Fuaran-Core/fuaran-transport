@@ -12,5 +12,3 @@ output/
 proofs/.fstar/
 proofs/.kit/
 proofs/obj/
-# The Fable oracle the proof leg runs: generated JavaScript.
-tests/Fuaran.Transport.Tests/Fable/output/

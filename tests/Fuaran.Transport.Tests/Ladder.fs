@@ -232,7 +232,7 @@ let private checkedOperators =
 /// operator. Comparisons are not arithmetic.
 let arithmeticOutside (extraction: string) : string list =
     let arithmetic =
-        Regex(@"Prims\.(op_Plus|op_Minus|op_Star|op_Slash|op_Percent|op_Minus_Minus|abs|pow2)\b|[^(]\s[-+*/%]\s")
+        Regex(@"Prims\.(op_Plus|op_Minus|op_Star|op_Slash|op_Percent|op_Minus_Minus|abs|pow2)\b|\s[-+*/%]\s")
 
     // A definition starts at a `let` or a `type` in the first column and runs to the next.
     Regex.Split(extraction, @"(?m)^(?=let |type )")
