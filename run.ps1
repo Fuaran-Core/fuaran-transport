@@ -2,11 +2,11 @@
 <#
 .SYNOPSIS
     Check the Fuaran.Transport repository: tools, the publication boundary, formatting, build, the package and its
-    suite on .NET, and the suite under Fable.
+    suite on .NET, the suite under Fable, and the proof leg.
 
 .DESCRIPTION
     Drop into this directory and run one command: `pwsh ./run.ps1`. Needs PowerShell 7, git, the .NET SDK that
-    global.json pins, and Node 22 or later (for the Fable stage). Stages, in order; the first failure stops the run and
+    global.json pins, and Node 22 or later (for the Fable stage and the proof leg). Stages, in order; the first failure stops the run and
     exits non-zero, naming the stage:
 
       1. tools     dotnet tool restore (Fantomas, Fable).
@@ -20,6 +20,12 @@
                    package cases, which read the nupkg just packed (its dependency set, its fable/ sources).
       6. fable     the shared cases under Fable: tests/Fuaran.Transport.Tests/Node transpiled with the repository's
                    `fable` tool (it compiles the library from its sources, by project reference) and run under Node.
+                   The differential against the proved model is among them.
+      7. proofs    the proof leg, pwsh ./proofs/check.ps1: the pinned kit checks the model of the retry decision and
+                   the error classifier from a cold cache, holds the committed extraction byte for byte, builds the
+                   generated oracle project, runs the Fable oracle under Node, and runs the .NET host's Proofs.Oracle
+                   and Proofs.Ladder families. It downloads the kit and the prover it pins on first use, each verified
+                   against its sha256. One run of the model by default; -ProofRuns 3 -Strict is the recorded form.
 
     Every stage seeds $global:LASTEXITCODE before it runs, so a stage that is skipped, or that runs no native command,
     cannot inherit another stage's verdict. A skipped stage reports SKIPPED, never PASS.
@@ -35,13 +41,31 @@
 
 .PARAMETER SkipFable
     Skip stage 6.
+
+.PARAMETER SkipProofs
+    Skip stage 7. The publish workflow passes it: the leg needs the prover, and runs in the release's own local gate
+    on the commit to be tagged.
+
+.PARAMETER ProofRuns
+    How many cold runs of the model stage 7 makes (default 1).
+
+.PARAMETER Strict
+    Make an incomplete declaration in proofs/modules.json red in stage 7.
+
+.PARAMETER KitAsset
+    A local copy of the pinned kit asset for stage 7 to use instead of downloading it; it is held to the same sha256.
 #>
 [CmdletBinding()]
 param(
     [switch] $SkipFormat,
     [switch] $SkipBuild,
     [switch] $SkipTests,
-    [switch] $SkipFable
+    [switch] $SkipFable,
+    [switch] $SkipProofs,
+    [ValidateRange(1, 9)]
+    [int] $ProofRuns = 1,
+    [switch] $Strict,
+    [string] $KitAsset
 )
 
 $ErrorActionPreference = "Stop"
@@ -179,6 +203,20 @@ else {
         & $node.Source (Join-Path $nodeOut "Main.js")
     }
     Stop-OnFailure "fable (the shared cases under Node)"
+}
+
+# 7. proofs
+if ($SkipProofs) {
+    Write-Skip "proofs" "-SkipProofs"
+}
+else {
+    Write-Stage "proofs"
+    $legArgs = @("-Runs", $ProofRuns)
+    if ($Strict) { $legArgs += "-Strict" }
+    if ($KitAsset) { $legArgs += @("-KitAsset", $KitAsset) }
+    $global:LASTEXITCODE = 0
+    pwsh -NoProfile -File (Join-Path "proofs" "check.ps1") @legArgs
+    Stop-OnFailure "proofs"
 }
 
 Write-Host "`nEvery stage that ran passed." -ForegroundColor Green

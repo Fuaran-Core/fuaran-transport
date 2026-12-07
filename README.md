@@ -43,7 +43,26 @@ let send (transport: IHttpTransport) (token: CancellationToken) =
 ## Building and checking
 
 `pwsh ./run.ps1` runs the whole gate: tool restore, the publication-boundary sweep, Fantomas, the build, the package and
-its suite on .NET, and the suite under Fable on Node. It needs PowerShell 7, git, the .NET SDK `global.json` pins and
-Node 22 or later. `-SkipFormat`, `-SkipBuild`, `-SkipTests` and `-SkipFable` skip a stage while iterating.
+its suite on .NET, the suite under Fable on Node, and the proof leg. It needs PowerShell 7, git, the .NET SDK
+`global.json` pins and Node 22 or later; the proof leg downloads the proof kit and the prover it pins on first use, each
+verified against its sha256. `-SkipFormat`, `-SkipBuild`, `-SkipTests`, `-SkipFable` and `-SkipProofs` skip a stage
+while iterating.
 
 The design decisions are in `DECISIONS.md`; the version record is `STABILITY.md`.
+
+## What is proved
+
+The retry decision and the error classifier are modelled in F\* (`proofs/RetryModel.fst`) and the model is checked by
+the gate. Four families of theorems hold of it: the classifier partitions (every response is in exactly one retry
+class, and the retry-after of digits reads as exactly its seconds); the wait honours the server (for every jitter, a
+wait is never shorter than the server's retry-after or the rate-limit floor, read in whole milliseconds); the deadline
+bounds it (a wait ends at or
+before the deadline, the sequence of decisions makes at most the policy's attempts, and on a host whose clock and
+sleeper keep time the waits sum to at most the deadline); and it stops on the declared conditions, in the declared
+order. No arithmetic in the model can overflow.
+
+The theorems are about the model. What ties the model to the code that ships is a differential: the model's extraction
+runs beside `RetryDecision.decide`, `TransportError.classify` and `RetryLoop.run` over generated inputs, on .NET and
+under Fable, and must answer alike. [`proofs.json`](proofs.json) is the whole account, one row per claim: what is
+proved, what is only tested, what is assumed (the floating-point jitter, the host's clock) and what is policy, each
+with what it does not cover. [`proofs/README.md`](proofs/README.md) says how the leg runs.

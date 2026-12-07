@@ -129,3 +129,79 @@ are held to the same vocabulary when they are written.
 and push steps run only when the ref is a `v*` tag. So a dispatched run on a tag ref re-runs the publish for that tag,
 and a dispatched run on a branch ref is a rehearsal: it gates and packs the commit, and publishes nothing. A release
 can therefore be rehearsed on the exact commit it will be tagged from, and no run can publish an untagged version.
+
+## D8 — The decision and the classifier are held to a checked model, on the proof kit's generated leg (2026-12-07, fuaran-core#777)
+
+**Decided.** `proofs/RetryModel.fst` models `TransportError.classify`, its retry-after reader and its two readers, and
+`RetryDecision.decide` with every part it is built from, clause for clause, and the gate checks it. The leg is the
+Fuaran.Core proof kit: one release asset pinned by sha256 (`proofs/proofs-kit.json`), which brings the engine and the
+prover's own pin. `proofs/oracle/` holds what the prover's extractor writes, byte for byte, and the test host runs it
+beside the shipped functions (`Proofs.Oracle`), on .NET and under Fable. `proofs.json` is the claims ladder, held to
+the tree by `Proofs.Ladder`.
+
+**The gate runs the leg; the publish workflow does not.** `run.ps1` gains a `proofs` stage and `-SkipProofs`. The
+workflow passes `-SkipProofs`: the leg needs the prover, and the release's own local gate runs it on the commit to be
+tagged. The workflow still runs the differential and the ladder, which are cases of the suite and need no prover.
+
+**The SDK pin is unchanged.** The generated oracle project builds as generated under `rollForward: latestFeature`, so
+`global.json` keeps the baseline. The kit's older leg compiles a hand-written runtime floor with a compiler flag a
+later SDK removes, and a repository on that leg holds its SDK at `latestPatch` for it; this repository is on the
+generated leg and needs no such hold.
+
+**The Fable side is taken.** The kit's leg transpiles the extraction over a stand-in for the prover's support library,
+which the leg derives and holds, and runs it under Node; a fingerprint over a fixed corpus holds that run to the .NET
+one. The cost is one small project and a second or two of gate, and it is what lets the differential run under Fable,
+where a span is a double and the decision's reading of one is a different piece of code (D10).
+
+## D9 — What the model takes as given, and what the theorems therefore say (2026-12-07, fuaran-core#777)
+
+**Spans are tick counts; the decision computes in whole milliseconds.** The model's span is a signed 64-bit count of
+100 ns ticks, and its reading in whole milliseconds, its backoff, its floor, its maximum and its stops are
+definitions, not parameters. Every arithmetic operation in it is one of six checked operators whose precondition is
+that the exact result fits, so the model type-checking is the proof that nothing overflows.
+
+**The jitter is the one thing not modelled.** The shipped jitter multiplies in floating point. The model takes the
+result, the draw's share of the backoff's upper half in whole milliseconds, as an integer argument, clamps it, and
+proves every theorem for every share. That the floating-point expression answers a share in range is stated as an
+assumption in the ladder (`jitter-share-in-range`) and exercised by the differential, which for a dyadic draw computes
+the share with its own integer arithmetic. Considered: modelling IEEE 754 doubles. Left out: the theorems do not
+depend on which share is drawn, only on its range.
+
+**Three statements are sharper than "the wait honours the server and the deadline bounds it".**
+- *A wait is never shorter than the retry-after in whole milliseconds*, and never shorter in ticks than a retry-after
+  that is a whole number of milliseconds. A retry-after with a part of a millisecond is read truncated; the classifier
+  reads whole seconds, so no classified response has one.
+- *A wait ends at or before the deadline in whole milliseconds.* The elapsed time is read truncated, so in ticks a
+  wait can end up to a millisecond past it. A deadline at or below zero reads as zero, under which a wait of zero is
+  still answered when nothing has elapsed.
+- *The waits of a run sum to at most the deadline on a paced host only.* The decision bounds each wait against the
+  elapsed time it is handed; the sum is bounded when the clock never goes backwards and every wait is slept in full.
+  The theorem carries that as its hypothesis (`paced`), the ladder names it a premise of the host, and the test host
+  shows the conclusion fail on a host whose sleeper returns without the clock moving. On .NET the system host's clock
+  is the stopwatch; under Fable it is the wall clock (D1), which a time change moves.
+
+**What differs from the earlier statement of this proof.** That statement was written for a retry loop with a
+deterministic floating-point backoff, which gave up when a retry-after exceeded the backoff cap and whose total wait
+was bounded by the attempts times that cap. D4's decision takes its jitter, clock reading and deadline as arguments,
+computes in integers, never caps the server and is bounded by the deadline, so the theorems are restated for it and
+none is carried over unchanged.
+
+## D10 — A span is read, and a wait built, in integers (2026-12-07, fuaran-core#777)
+
+**Decided.** `RetryDecision.toMs` divides the tick count on .NET, and a `Wait` and `longest` are built from tick
+counts. Under Fable, where a span is a double of milliseconds, the double is compared before it is converted: a span
+at or past `longest` reads as `longest`, one below a millisecond (a negative, or one that is not a number) as zero.
+
+**What it corrects.** 0.1.0 read `span.TotalMilliseconds`, a double, and built a wait with `FromMilliseconds`. The
+differential found three departures from D4, each first shown red by a test and each a named case now:
+- on .NET, from about 9.4e15 ticks (thirty years) a span could read one millisecond long, and from about 1.4e13 ms a
+  wait could come back one millisecond short, so a wait could be shorter than the server's retry-after;
+- on .NET, `longest` was 336 ticks short of `MaxMilliseconds` whole milliseconds;
+- under Fable, a span past the 64-bit range read as a negative count, and an infinite span or one that is not a number
+  raised, though D4 says the decision raises for no input. An infinite deadline is a natural way for a JavaScript
+  caller to say "none".
+
+**Version.** The public surface does not change and the documented contract does not change; the implementation is
+brought to it. So the version moves to 0.1.1, a fix, although `STABILITY.md` counts a change in what the decision
+answers as breaking: that rule is read here as being about the documented answer. The spans at which .NET's answer
+moves are longer than any call waits; the Fable ones raised.

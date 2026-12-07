@@ -1,6 +1,6 @@
 {
   "kind": "gateReads",
-  "_": "What this repository's gate reads and builds. The gate is verify.ps1, a pass-through to run.ps1: tool restore, the publication-boundary sweep, a Fantomas check over src/ and tests/, the build of the solution, the library packed to artifacts/pack/ and the Expecto suite (whose package cases read that nupkg and the MSBuild files), and the shared suite transpiled by Fable and run under Node. The boundary sweep reads every tracked file and every untracked file git does not ignore, so `reads` claims every file (`**`) and nothing is gate-inert. `builds` names the solution and the three projects it holds; the Fable stage transpiles the Node project, which reaches the library by project reference.",
+  "_": "What this repository's gate reads and builds. The gate is verify.ps1, a pass-through to run.ps1: tool restore, the publication-boundary sweep, a Fantomas check over src/ and tests/, the build of the solution, the library packed to artifacts/pack/ and the Expecto suite (whose package cases read that nupkg and the MSBuild files), the shared suite transpiled by Fable and run under Node, and the proof leg (proofs/check.ps1: the pinned kit checks the model, holds the committed extraction byte for byte, builds the generated oracle project, transpiles the Fable oracle and runs it under Node, and runs the two proof families of the Expecto host). The boundary sweep reads every tracked file and every untracked file git does not ignore, so `reads` claims every file (`**`) and nothing is gate-inert. `builds` names the solution and the five projects it holds; the Fable stage transpiles the Node project, which reaches the library by project reference, and the proof leg builds the generated oracle project and transpiles the Fable oracle project.",
   "reads": [
     "**"
   ],
@@ -9,7 +9,9 @@
     "Fuaran.Transport.slnx",
     "src/Fuaran.Transport/Fuaran.Transport.fsproj",
     "tests/Fuaran.Transport.Tests/Fuaran.Transport.Tests.fsproj",
-    "tests/Fuaran.Transport.Tests/Node/Fuaran.Transport.Tests.Node.fsproj"
+    "tests/Fuaran.Transport.Tests/Node/Fuaran.Transport.Tests.Node.fsproj",
+    "tests/Fuaran.Transport.Tests/Fable/Fuaran.Transport.Tests.Fable.fsproj",
+    "proofs/oracle/Custard.fsproj"
   ],
   "notBuilt": []
 }

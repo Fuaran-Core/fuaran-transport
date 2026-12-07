@@ -29,8 +29,8 @@
       "kind": "extracted",
       "opens": [],
       "budgetSeconds": 20,
-      "measuredSeconds": 0,
-      "fastestSeconds": 0,
+      "measuredSeconds": 7,
+      "fastestSeconds": 5,
       "fastestPhase": "fuaran-core#777",
       "phase": "fuaran-core#777",
       "note": "The error classifier and the retry decision over whole milliseconds, with every arithmetic operation a checked 64-bit operator, and the run of decisions over one call's failures. Linear arithmetic over large constants throughout; the two non-linear facts (the rate-limit floor's guard, the backoff's closed form) are supplied by named lemmas, never searched for. Fuel 0 by default, fuel 1 where a list or the backoff loop unfolds, fuel 2 on the one lemma that unfolds a run twice."

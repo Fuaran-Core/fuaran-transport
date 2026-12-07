@@ -52,10 +52,12 @@ jobs:
           if ($env:TAG -ne "v$version") { throw "the tag $($env:TAG) does not name Directory.Build.props's <Version> $version" }
 
       # The gate before the pack: the boundary sweep, format, build, the package and its suite on .NET, and the suite
-      # under Fable.
+      # under Fable; the differential against the proved model and the claims ladder are among the suite's cases. The
+      # proof leg itself is skipped here: it needs the prover, and it runs in the release's own local gate on the
+      # commit to be tagged, before the tag is pushed.
       - name: Gate
         shell: pwsh
-        run: ./run.ps1
+        run: ./run.ps1 -SkipProofs
 
       # The one packable project, named rather than packing the solution, which would also walk the test projects.
       - name: Pack
