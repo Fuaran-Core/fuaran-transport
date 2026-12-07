@@ -115,6 +115,15 @@ let cases: Case list = [
         equal expect "the sleep began" [ ms 100.0 ] host.Waits
         equal expect "no attempt after the cut-short sleep" 1 transport.Requests.Length
 
+    case "rule 2: a sleep cut short stops the loop on its own answer"
+    <| fun expect ->
+        let host, transport, result =
+            sendScripted (fun host -> host.SleepCutShort <- true) call TimeSpan.Zero [ Respond unavailable; Respond ok ]
+
+        equal expect "reason" (Some StopReason.Cancelled) (failure result |> Option.map _.Reason)
+        equal expect "the sleep began" [ ms 100.0 ] host.Waits
+        equal expect "no attempt after the cut-short sleep" 1 transport.Requests.Length
+
     case "rule 3: the loop keeps to the overall deadline"
     <| fun expect ->
         // Each attempt costs 400 ms on the virtual clock. After the first (400 ms elapsed) the 100 ms backoff ends at

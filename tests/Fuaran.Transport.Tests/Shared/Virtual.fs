@@ -29,8 +29,12 @@ type VirtualHost() =
     /// Whether the caller has cancelled.
     member val Cancelled = false with get, set
 
-    /// When set, the next sleep is cut short by cancellation: it records its wait, sets `Cancelled` and answers false.
+    /// When set, a sleep is cut short by cancellation: it records its wait, sets `Cancelled` and answers false.
     member val CancelDuringSleep = false with get, set
+
+    /// When set, a sleep answers false, as a cut-short sleep does, and leaves `Cancelled` as it is: the sleep's own
+    /// answer is what the loop must stop on.
+    member val SleepCutShort = false with get, set
 
     /// The host the loop is handed.
     member this.Host: RetryHost = {
@@ -41,6 +45,8 @@ type VirtualHost() =
 
                 if this.CancelDuringSleep then
                     this.Cancelled <- true
+                    async.Return false
+                elif this.SleepCutShort then
                     async.Return false
                 else
                     now <- now + span
