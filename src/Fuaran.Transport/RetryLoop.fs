@@ -334,7 +334,7 @@ module HttpCall =
             let! opened = transport.StreamBytes request
             let stream = HttpByteStream.guard opened
 
-            if stream.StatusCode >= 200 && stream.StatusCode < 300 then
+            if Status.isSuccess stream.StatusCode then
                 return Ok stream
             else
                 let! body = async {

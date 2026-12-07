@@ -57,6 +57,12 @@ module HttpRequest =
             Headers = Headers.set name value request.Headers
     }
 
+/// The status classes the seam reads.
+module internal Status =
+
+    /// A 2xx status.
+    let isSuccess (status: int) : bool = status >= 200 && status < 300
+
 /// One HTTP response, host-agnostic. `Headers` are the response's headers, every one the host received: a transport
 /// that drops them takes the server's retry-after and every other header away from the caller. `Body` is the body as
 /// text; for a response delivered by `IHttpTransport.Stream` with a success status it is empty, because the body went
@@ -71,8 +77,7 @@ type HttpResponse = {
 module HttpResponse =
 
     /// A 2xx status.
-    let isSuccess (response: HttpResponse) : bool =
-        response.StatusCode >= 200 && response.StatusCode < 300
+    let isSuccess (response: HttpResponse) : bool = Status.isSuccess response.StatusCode
 
     /// The first value of the named response header (`Headers.tryFind`).
     let tryHeader (name: string) (response: HttpResponse) : string option = Headers.tryFind name response.Headers
@@ -148,8 +153,7 @@ type HttpByteResponse = {
 module HttpByteResponse =
 
     /// A 2xx status.
-    let isSuccess (response: HttpByteResponse) : bool =
-        response.StatusCode >= 200 && response.StatusCode < 300
+    let isSuccess (response: HttpByteResponse) : bool = Status.isSuccess response.StatusCode
 
     /// The response with its body read as UTF-8 text, as the web platform decodes a body: a leading byte order mark
     /// dropped, and a sequence that is not UTF-8 read as U+FFFD. The same on both hosts.
@@ -299,6 +303,17 @@ type IHttpTransport =
 /// Transport constructors, for a host whose client buffers a whole body, and for tests.
 module HttpTransport =
 
+    /// A whole response answered as a stream answers it: a non-empty success body goes to `onChunk` as one chunk and
+    /// the answer's body is emptied; a non-success response is answered whole.
+    let private streamed (onChunk: string -> unit) (response: HttpResponse) : HttpResponse =
+        if HttpResponse.isSuccess response then
+            if response.Body <> "" then
+                onChunk response.Body
+
+            { response with Body = "" }
+        else
+            response
+
     /// A transport over a host's buffering text send. `Stream` sends, then delivers a non-empty success body to
     /// `onChunk` as one chunk and answers the response with its body emptied. It carries no byte body: `SendBytes` and
     /// `StreamBytes` raise `NotSupportedException`, because bytes that are not UTF-8 have no text to send. A host
@@ -313,14 +328,7 @@ module HttpTransport =
 
             member _.Stream(request, onChunk) = async {
                 let! response = send request
-
-                if HttpResponse.isSuccess response then
-                    if response.Body <> "" then
-                        onChunk response.Body
-
-                    return { response with Body = "" }
-                else
-                    return response
+                return streamed onChunk response
             }
 
             member _.SendBytes _ = async { return raise (textOnly ()) }
@@ -341,15 +349,7 @@ module HttpTransport =
 
             member _.Stream(request, onChunk) = async {
                 let! response = send (HttpByteRequest.ofText request)
-                let text = HttpByteResponse.toText response
-
-                if HttpResponse.isSuccess text then
-                    if text.Body <> "" then
-                        onChunk text.Body
-
-                    return { text with Body = "" }
-                else
-                    return text
+                return streamed onChunk (HttpByteResponse.toText response)
             }
 
             member _.SendBytes request = send request
