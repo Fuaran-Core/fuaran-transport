@@ -20,9 +20,10 @@ The public surface is every public type and module of the package: `Headers`, `H
 A draft slot (untagged, unpublished) carries an additive change without moving its number; a change of a higher class
 than the slot already holds advances it.
 
-## 0.1.1 — draft
+## 0.1.1
 
-A correction, cut by fuaran-core#777. Untagged and unpublished: the release is requested. The public surface is that
+A correction, cut by fuaran-core#777. Released: tagged `v0.1.1` and published to nuget.org on 2026-12-07, the first
+version of the package there. The public surface is that
 of 0.1.0, name for name. It holds one fix (DECISIONS D10):
 
 - **`RetryDecision.toMs`, `RetryDecision.longest` and the span of a `Wait` are exact.** 0.1.0 read a span, and built
@@ -38,7 +39,7 @@ recorded as a fix and not as a change of contract. The decision and the classifi
 
 ## 0.1.0
 
-The first version, cut by fuaran-core#769 and tagged `v0.1.0`. It holds:
+The first version, cut by fuaran-core#769 and tagged `v0.1.0`. It was never published: 0.1.1 supersedes it. It holds:
 
 - The seam: `HttpRequest`, `HttpResponse`, `Headers` (`sameName`, `tryFind`, `set`), `HttpRequest.post`, `.get`,
   `.withHeader`, `HttpResponse.isSuccess`, `.tryHeader`, and `IHttpTransport` with `Send` and `Stream`, and
