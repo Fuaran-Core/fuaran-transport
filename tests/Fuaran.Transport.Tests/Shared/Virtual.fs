@@ -107,6 +107,10 @@ type ScriptedTransport(host: VirtualHost, script: Step list, attemptCost: TimeSp
                 return failwith message
         }
 
+        member _.SendBytes _ = async { return failwith "the script plays text bodies: it sends no byte body" }
+
+        member _.StreamBytes _ = async { return failwith "the script plays text bodies: it streams no byte body" }
+
 /// A response with a status, headers and body.
 let response (status: int) (headers: (string * string) list) (body: string) : HttpResponse = {
     StatusCode = status

@@ -24,6 +24,7 @@ let private tests =
         ofCases "EventStream" EventStreamTests.cases
         ofCases "Decision" DecisionTests.cases
         ofCases "Loop" LoopTests.cases
+        ofCases "Bytes" BytesTests.cases
         ofCases "Package" PackageTests.cases
         ofCases "Proofs.Oracle" RetryDifferential.cases
         ofCases "Proofs.Ladder" Ladder.cases

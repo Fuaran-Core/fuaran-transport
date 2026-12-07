@@ -161,7 +161,35 @@ type HttpCall = {
     Deadline: TimeSpan
 }
 
+/// One outbound HTTP call whose request body is bytes: `HttpCall` over an `HttpByteRequest`. Its labels are written
+/// qualified (`HttpByteCall.Request`), so a record of `HttpCall`'s labels is never inferred as one.
+[<RequireQualifiedAccess>]
+type HttpByteCall = {
+    Request: HttpByteRequest
+    /// As `HttpCall.IdempotencyKey`.
+    IdempotencyKey: string option
+    /// As `HttpCall.Deadline`.
+    Deadline: TimeSpan
+}
+
+/// Byte calls.
+module HttpByteCall =
+
+    /// A call with no idempotency key and no deadline.
+    let ofRequest (request: HttpByteRequest) : HttpByteCall = {
+        HttpByteCall.Request = request
+        IdempotencyKey = None
+        Deadline = RetryDecision.longest
+    }
+
 /// Calls over an `IHttpTransport`, under a retry policy.
+///
+/// Every call reads a non-success response through a classifier, a function from the response to the attempt's
+/// error: the retry decision then reads that error's class (`TransportError.isRetryable`), its retry-after and whether
+/// it is a 429 with none, and nothing else of the response. `TransportError.classify` is the default; a caller passes
+/// its own to say that a given response is, or is not, worth another attempt. A 2xx status is a success and is never
+/// handed to the classifier. A byte response is handed over as its text (`HttpByteResponse.toText`), and the error
+/// keeps that text.
 module HttpCall =
 
     /// The header the idempotency key travels in.
@@ -181,14 +209,24 @@ module HttpCall =
         | Some key -> HttpRequest.withHeader IdempotencyKeyHeader key call.Request
         | None -> call.Request
 
-    let private classify (response: HttpResponse) : Result<HttpResponse, TransportError> =
+    /// The request every attempt of a byte call sends, as `request` builds it.
+    let byteRequest (call: HttpByteCall) : HttpByteRequest =
+        match call.IdempotencyKey with
+        | Some key -> HttpByteRequest.withHeader IdempotencyKeyHeader key call.Request
+        | None -> call.Request
+
+    let private outcome
+        (classify: HttpResponse -> TransportError)
+        (response: HttpResponse)
+        : Result<HttpResponse, TransportError> =
         if HttpResponse.isSuccess response then
             Ok response
         else
-            Error(TransportError.classify response)
+            Error(classify response)
 
-    /// Send the call, retrying under `policy`, and answer the whole response.
-    let send
+    /// `send`, with `classify` reading each non-success response as the attempt's error.
+    let sendWith
+        (classify: HttpResponse -> TransportError)
         (host: RetryHost)
         (policy: RetryPolicy)
         (transport: IHttpTransport)
@@ -198,13 +236,22 @@ module HttpCall =
 
         RetryLoop.run host policy call.Deadline (fun _ -> async {
             let! response = transport.Send request
-            return classify response
+            return outcome classify response
         })
 
-    /// Send the call, retrying under `policy` until the response delivers its first chunk, and hand each chunk of a
-    /// success body to `onChunk`. Once a chunk has been delivered the call is never retried. The answer is the
-    /// response with its body emptied.
-    let stream
+    /// Send the call, retrying under `policy`, and answer the whole response. A non-success response is read by
+    /// `TransportError.classify`.
+    let send
+        (host: RetryHost)
+        (policy: RetryPolicy)
+        (transport: IHttpTransport)
+        (call: HttpCall)
+        : Async<Result<HttpResponse, RetryFailure>> =
+        sendWith TransportError.classify host policy transport call
+
+    /// `stream`, with `classify` reading each non-success response as the attempt's error.
+    let streamWith
+        (classify: HttpResponse -> TransportError)
         (host: RetryHost)
         (policy: RetryPolicy)
         (transport: IHttpTransport)
@@ -223,8 +270,20 @@ module HttpCall =
                             onChunk chunk
                 )
 
-            return classify response
+            return outcome classify response
         })
+
+    /// Send the call, retrying under `policy` until the response delivers its first chunk, and hand each chunk of a
+    /// success body to `onChunk`. Once a chunk has been delivered the call is never retried. The answer is the
+    /// response with its body emptied. A non-success response is read by `TransportError.classify`.
+    let stream
+        (host: RetryHost)
+        (policy: RetryPolicy)
+        (transport: IHttpTransport)
+        (call: HttpCall)
+        (onChunk: string -> unit)
+        : Async<Result<HttpResponse, RetryFailure>> =
+        streamWith TransportError.classify host policy transport call onChunk
 
     /// `stream`, with the body read as an event stream: each completed event goes to `onEvent`.
     let events
@@ -235,3 +294,61 @@ module HttpCall =
         (onEvent: ServerEvent -> unit)
         : Async<Result<HttpResponse, RetryFailure>> =
         stream host policy transport call (EventStream.reader onEvent)
+
+    /// Send a byte call, retrying under `policy`, and answer the whole response, its body as bytes. `classify` reads
+    /// each non-success response, as its text, as the attempt's error; pass `TransportError.classify` for the default.
+    let sendBytes
+        (classify: HttpResponse -> TransportError)
+        (host: RetryHost)
+        (policy: RetryPolicy)
+        (transport: IHttpTransport)
+        (call: HttpByteCall)
+        : Async<Result<HttpByteResponse, RetryFailure>> =
+        let request = byteRequest call
+
+        RetryLoop.run host policy call.Deadline (fun _ -> async {
+            let! response = transport.SendBytes request
+
+            if HttpByteResponse.isSuccess response then
+                return Ok response
+            else
+                return Error(classify (HttpByteResponse.toText response))
+        })
+
+    /// Open a byte call's response as a stream, retrying under `policy` until a response with a success status
+    /// arrives, and answer it as soon as its status and headers have: the caller reads the body with `Next` as it
+    /// arrives and may `Abandon` it at any time (`HttpByteStream`, under `HttpByteStream.guard`). A non-success
+    /// response is read whole, closed, and read by `classify`, as its text, as the attempt's error; pass
+    /// `TransportError.classify` for the default. Once the stream is answered the call is over: nothing the caller
+    /// does with it, abandoning it or a failure reading it, sends the request again.
+    let streamBytes
+        (classify: HttpResponse -> TransportError)
+        (host: RetryHost)
+        (policy: RetryPolicy)
+        (transport: IHttpTransport)
+        (call: HttpByteCall)
+        : Async<Result<HttpByteStream, RetryFailure>> =
+        let request = byteRequest call
+
+        RetryLoop.run host policy call.Deadline (fun _ -> async {
+            let! opened = transport.StreamBytes request
+            let stream = HttpByteStream.guard opened
+
+            if stream.StatusCode >= 200 && stream.StatusCode < 300 then
+                return Ok stream
+            else
+                let! body = async {
+                    try
+                        return! HttpByteStream.readToEnd stream
+                    finally
+                        stream.Abandon()
+                }
+
+                let response: HttpByteResponse = {
+                    StatusCode = stream.StatusCode
+                    Headers = stream.Headers
+                    Body = body
+                }
+
+                return Error(classify (HttpByteResponse.toText response))
+        })
