@@ -1,9 +1,10 @@
 name: Publish packages
 
 # Pushes the Fuaran.Transport pack to nuget.org, the public, no-auth-restore distribution channel. Triggered by a tag
-# push matching `v*` (the "ship this release" gesture) or by workflow_dispatch (the rerun-against-an-existing-tag escape
-# hatch). Nothing here is reachable from an ordinary branch push: a push to a branch creates no tag, so publication
-# stays a deliberate act rather than a side effect of landing work.
+# push matching `v*` (the "ship this release" gesture) or by workflow_dispatch. A workflow_dispatch run on a `v*` tag ref
+# re-runs the publish for that tag; on a branch ref it is a rehearsal: it gates and packs, and publishes nothing, because
+# the login and push steps run only on a tag ref. Nothing here is reachable from an ordinary branch push: a push to a
+# branch creates no tag, so publication stays a deliberate act rather than a side effect of landing work.
 #
 # The version baked into the pack is the <Version> property in Directory.Build.props at the tagged commit. A tag naming
 # another version is refused before anything is packed.
@@ -66,12 +67,14 @@ jobs:
       # so the temporary key cannot expire mid-run. An unregistered policy fails loudly here, which reads as an auth
       # error: on a first release, check the policy exists before checking anything else.
       - name: NuGet login (OIDC to a temporary API key)
+        if: startsWith(github.ref, 'refs/tags/v')
         uses: NuGet/login@v1
         id: nuget-login
         with:
           user: ajwillshire # the policy owner (a nuget.org profile name is public, not a secret)
 
       - name: Push to nuget.org
+        if: startsWith(github.ref, 'refs/tags/v')
         run: |
           # Push from the repository-local release directory the Pack step wrote, never a shared folder feed.
           shopt -s nullglob

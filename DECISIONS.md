@@ -122,3 +122,10 @@ Because the sweep reads every file, `gate-reads.json` claims every file, and not
 **Considered: sweeping commit messages too.** Left out of the gate: which commits a checkout holds depends on how it
 was cloned (a shallow clone holds one), so the stage would read different text on different machines. Commit messages
 are held to the same vocabulary when they are written.
+
+## D7 — A dispatched run of the publish workflow on a branch is a rehearsal and publishes nothing (2026-12-07, fuaran-core#769)
+
+**Decided.** `.github/workflows/publish-packages.yml` runs on a `v*` tag push and on `workflow_dispatch`. Its login
+and push steps run only when the ref is a `v*` tag. So a dispatched run on a tag ref re-runs the publish for that tag,
+and a dispatched run on a branch ref is a rehearsal: it gates and packs the commit, and publishes nothing. A release
+can therefore be rehearsed on the exact commit it will be tagged from, and no run can publish an untagged version.
