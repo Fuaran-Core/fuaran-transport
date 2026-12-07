@@ -79,6 +79,7 @@ let private casesOf (family: string) : string list option =
     | "Suite:ErrorTests.cases" -> Some(namesOf ErrorTests.cases)
     | "Suite:DecisionTests.cases" -> Some(namesOf DecisionTests.cases)
     | "Suite:LoopTests.cases" -> Some(namesOf LoopTests.cases)
+    | "Suite:BytesTests.cases" -> Some(namesOf BytesTests.cases)
     | _ -> None
 
 /// The lemmas a model declares: its top-level declarations whose type is a `Lemma`.

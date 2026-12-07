@@ -111,6 +111,21 @@
       }
     },
     {
+      "id": "decision-reads-only-the-classifiers-answer",
+      "level": "proved",
+      "statement": "The decision reads a failure through three things and nothing else: whether it is retry-worthy, the retry-after it carries, and whether it is a 429 with none. Two failures that agree on those three are decided alike on every input. The failure is whatever the call's classifier answered, the caller's own or the default, so every theorem about the decision and a run holds for every classifier, and a classifier steers the decision only through those three answers.",
+      "boundary": "About the decision, not about any classifier: what a caller's classifier answers for a response is its own, and which response reached it is the loop's (classifier-is-the-callers). The theorems that name the default classifier are classifier-partitions, retry-after-reads-digits and the header half of wait-honours-the-server.",
+      "phase": "fuaran-core#785",
+      "evidence": {
+        "theorem": "decide_reads_only_the_answer",
+        "supporting": [
+          "bare_429"
+        ],
+        "model": "proofs/RetryModel.fst",
+        "prover": "proofs/proofs-kit.json"
+      }
+    },
+    {
       "id": "run-terminates",
       "level": "proved",
       "statement": "Whatever the failures are, the sequence of decisions over one call makes at least the attempt it starts with and at most the policy's attempts, one attempt per wait: it terminates. Every wait of the sequence is at most the deadline in whole milliseconds, with no assumption about the clock.",
@@ -169,7 +184,7 @@
     {
       "id": "model-is-the-shipped-code",
       "level": "tested",
-      "statement": "The shipped RetryDecision.decide, TransportError.classify with its retry-after reader and its two readers, and RetryLoop.run on a paced virtual host answer exactly as the extracted model does, over generated inputs that include negative spans, sub-millisecond spans, spans at the top of the range, attempt counts from below one to the largest, every failure class, NaN and out-of-range jitter, and deadlines a millisecond either side of the wait. The laws each theorem states are also read off the shipped answers without the model. On .NET and under Fable.",
+      "statement": "The shipped RetryDecision.decide, TransportError.classify with its retry-after reader and its two readers, and RetryLoop.run on a paced virtual host answer exactly as the extracted model does, over generated inputs that include negative spans, sub-millisecond spans, spans at the top of the range, attempt counts from below one to the largest, every failure class, the answers only a caller's own classifier gives among them (a 429 or a 5xx read as permanent, another status read as transient), NaN and out-of-range jitter, and deadlines a millisecond either side of the wait. The laws each theorem states are also read off the shipped answers without the model. On .NET and under Fable.",
       "boundary": "Sampled, never all inputs: three seeds of 4000 decisions and 4000 responses, and 1500 scripted runs. Under Fable the generated spans are snapped to quarter milliseconds, which that host's span holds exactly. For a draw that is not an exact dyadic fraction the model is handed the share the shipped jitter computed (jitter-share-in-range).",
       "phase": "fuaran-core#777",
       "evidence": {
@@ -198,7 +213,7 @@
     {
       "id": "differential-can-fail",
       "level": "tested",
-      "statement": "For each theorem family there is a decision, a classifier or a run with one rule broken, written in the test host, which the differential and the law both refuse: a decision that ignores the server's retry-after, one that never reads the deadline, one that tries the spent attempts before the failure's class, one whose rate-limit floor is an unguarded product, three broken classifiers, a model allowed one attempt more than the policy, and a host that is not paced.",
+      "statement": "For each theorem family there is a decision, a classifier or a run with one rule broken, written in the test host, which the differential and the law both refuse: a decision that ignores the server's retry-after, one that never reads the deadline, one that tries the spent attempts before the failure's class, one whose rate-limit floor is an unguarded product, one that re-reads the status in place of the classifier's answer, three broken classifiers, a model allowed one attempt more than the policy, and a host that is not paced.",
       "boundary": "Each broken variant is one mutation; a defect of another shape is caught only if the generated inputs reach it.",
       "phase": "fuaran-core#777",
       "evidence": {
@@ -208,6 +223,7 @@
           "go-red, wait_within_deadline: a decision that never reads the deadline is refused by the differential and by the law",
           "go-red, stop_order: a decision that tries the spent attempts before the failure's class is refused by the differential and by the law",
           "go-red, rate_limit_floor_saturates: a decision whose rate-limit floor is an unguarded product is refused by the differential and by the law",
+          "go-red, decide_reads_only_the_answer: a decision that re-reads the status in place of the classifier's answer is refused by the differential and by the law",
           "go-red, classify_partition: a classifier with one rule broken is refused by the differential and by the law",
           "go-red, run_is_bounded: a model allowed one attempt more than the policy is refused by the differential",
           "go-red, run_waits_within_deadline: on a host that is not paced the waits outrun the deadline, and `paced` says so"
@@ -312,6 +328,23 @@
       "closes": "unscheduled",
       "evidence": {
         "assumption": "between two decisions the loop does what its documentation says: it sleeps the wait it was answered, then attempts again"
+      }
+    },
+    {
+      "id": "classifier-is-the-callers",
+      "level": "tested",
+      "statement": "A call hands each non-success response, and never a success, to the classifier it was given, and the retry decision reads the classifier's answer: a 503 a caller reads as permanent is not retried, a 404 a caller reads as transient is retried after the wait it names, a stream takes the classifier as a send does, and a byte response is handed over as its text. The default is TransportError.classify, under which a call behaves as it did before the classifier was an argument. On .NET and under Fable.",
+      "boundary": "The loop's use of the classifier is tested, not proved: the model's run takes the failures as given (loop-drives-the-decision). What a caller's classifier answers is the caller's.",
+      "phase": "fuaran-core#785",
+      "evidence": {
+        "family": "Suite:BytesTests.cases",
+        "cases": [
+          "a classifier that reads a 503 as permanent stops the call at once",
+          "a classifier that reads a 404 as transient retries it, with the wait it names",
+          "a classifier is handed each non-success response, and never a success",
+          "the stream takes the classifier too, and the default classifier is TransportError.classify",
+          "a byte call's classifier is handed the response as text"
+        ]
       }
     },
     {

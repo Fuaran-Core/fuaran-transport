@@ -14,7 +14,7 @@
    limitations under the License.
 *)
 
-/// Phase 777 — the retry decision and the error classifier, modelled in F* and proved.
+/// Phases 777 and 785 — the retry decision and the error classifier, modelled in F* and proved.
 ///
 /// # What this module is
 ///
@@ -90,6 +90,19 @@
 ///     with) and takes at most one wait fewer, whatever the failures are.
 ///   * `run_waits_within_deadline` — over a paced run the waits sum to at most the deadline less the
 ///     elapsed time at the first failure. `every_wait_within_deadline` is the unconditional half.
+///   * `decide_reads_only_the_answer` — the decision reads a failure through its retry class, its
+///     retry-after and whether it is a 429 with none, and through nothing else.
+///
+/// # Which theorems are about the default classifier, and which hold for any
+///
+/// A call reads each non-success response through a classifier the caller may supply (`HttpCall.sendWith`),
+/// with `TransportError.classify` as the default. The decision and a run are stated over the classifier's
+/// ANSWER, an `error`, and every theorem about them quantifies over every `error`: `stop_order`,
+/// `wait_bounds`, `wait_honours_server`, `wait_within_deadline`, `rate_limit_floor_saturates`,
+/// `run_is_bounded` and `run_waits_within_deadline` hold whatever classifier produced the failure, and
+/// `decide_reads_only_the_answer` says which three parts of its answer steer the decision. The theorems that
+/// name `classify` (`classify_partition`, `classified_retryable`, `retry_after_reads_header`,
+/// `wait_honours_header`) are about the default classifier.
 ///
 /// Nothing is admitted or assumed.
 module RetryModel
@@ -729,6 +742,25 @@ let stop_order (p: policy) (i: input)
                        (not i.cancelled /\ not i.chunk_delivered /\ is_retryable i.failure /\
                         i.attempt < p.max_attempts /\ not past)) /\
                     (Wait? d ==> d == Wait (of_ms (wait_ms p i))))) =
+  ()
+
+/// Whether a failure is a 429 that carried no retry-after: the one failure the rate-limit floor reads.
+[@@ noextract_to "FSharp"]
+let bare_429 (e: error) : bool =
+  match e with
+  | Transient status ONone -> status = 429
+  | _ -> false
+
+/// **`decide_reads_only_the_answer`.** The decision reads the failure through three things and nothing
+/// else: whether it is retry-worthy, the retry-after it carries, and whether it is a 429 with none. Two
+/// failures that agree on those three are decided alike on every input, whatever their kinds and
+/// statuses. The failure is whatever the caller's classifier answered for the response, so a classifier
+/// steers the decision through those three answers only, and every theorem of the decision and of a run
+/// holds for every classifier.
+let decide_reads_only_the_answer (p: policy) (i: input) (e1: error) (e2: error)
+  : Lemma (requires is_retryable e1 = is_retryable e2 /\ retry_after e1 == retry_after e2 /\
+                    bare_429 e1 = bare_429 e2)
+          (ensures decide p ({ i with failure = e1 }) == decide p ({ i with failure = e2 })) =
   ()
 
 #pop-options

@@ -204,22 +204,23 @@ let private permanentOf (status: int) : Failure = {
     Bare429 = false
 }
 
+/// A failure as any classifier may answer it (`HttpCall.sendWith`): the default classifier's answers, and the answers
+/// only a caller's own classifier gives, a status the default reads one way read the other.
 let private genFailure (r: Rand) : Failure =
-    match r.Next 8 with
+    let genRetryAfter () =
+        match r.Next 4 with
+        | 0
+        | 1 -> None
+        | 2 -> Some(genSmall r)
+        | _ -> Some(spanOf (genTicks r))
+
+    match r.Next 10 with
     | 0 -> networkFailure
     | 1 -> refusedFailure
     | 2 -> permanentOf (pick r [ 400; 401; 404; 418; 499 ])
-    | _ ->
-        let status = pick r [ 429; 429; 500; 503; 599 ]
-
-        let retryAfter =
-            match r.Next 4 with
-            | 0
-            | 1 -> None
-            | 2 -> Some(genSmall r)
-            | _ -> Some(spanOf (genTicks r))
-
-        transientOf status retryAfter
+    | 3 -> permanentOf (pick r [ 429; 500; 503; 599 ])
+    | 4 -> transientOf (pick r [ 200; 302; 400; 404; 408; 425 ]) (genRetryAfter ())
+    | _ -> transientOf (pick r [ 429; 429; 500; 503; 599 ]) (genRetryAfter ())
 
 // ── the decision ─────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -402,6 +403,17 @@ let private lawBreaks (decide: Decide) (inputs: Scenario list) : string list =
             else
                 None
 
+        // `decide_reads_only_the_answer`: the decision is the one for any failure that agrees on the class, the
+        // retry-after and whether it is a bare 429; here, the plainest such failure.
+        let plainest =
+            match s.Failure.Retryable, TransportError.retryAfter s.Input.Error with
+            | false, _ -> TransportError.Refused "plain"
+            | true, _ when s.Failure.Bare429 -> TransportError.Transient(response 429 [] "plain", None)
+            | true, Some wait -> TransportError.Transient(response 503 [] "plain", Some wait)
+            | true, None -> TransportError.Network "plain"
+
+        hold "decide_reads_only_the_answer" (decide s.Policy { s.Input with Error = plainest } = decision)
+
         match earlier, decision with
         | Some reason, _ -> hold "stop_order" (decision = RetryDecision.Stop reason)
         | None, RetryDecision.Stop reason -> hold "stop_order" (reason = StopReason.DeadlineReached)
@@ -473,6 +485,19 @@ let private unguardedFloor: Decide =
             else
                 RetryDecision.Wait((ofMs wait).Span)
         | _ -> RetryDecision.decide policy input
+
+/// A decision that re-reads the response's status in place of the classifier's answer, as the default would read it.
+let private reclassifying: Decide =
+    fun policy input ->
+        let error =
+            match input.Error with
+            | TransportError.Permanent reply when reply.StatusCode = 429 || reply.StatusCode >= 500 ->
+                TransportError.Transient(reply, None)
+            | TransportError.Transient(reply, _) when reply.StatusCode <> 429 && reply.StatusCode < 500 ->
+                TransportError.Permanent reply
+            | other -> other
+
+        RetryDecision.decide policy { input with Error = error }
 
 let private seeds = [ 20261207; 777; 31 ]
 let private perSeed = 4000
@@ -917,6 +942,7 @@ let private decideCases: Case list = [
     goesRed "wait_within_deadline" "that never reads the deadline" withoutDeadline
     goesRed "stop_order" "that tries the spent attempts before the failure's class" attemptsFirst
     goesRed "rate_limit_floor_saturates" "whose rate-limit floor is an unguarded product" unguardedFloor
+    goesRed "decide_reads_only_the_answer" "that re-reads the status in place of the classifier's answer" reclassifying
 ]
 
 let private classifyCases: Case list = [

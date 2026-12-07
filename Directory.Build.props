@@ -10,6 +10,10 @@
          it, which the restore refuses as a package downgrade. The generated project file is not touched. -->
     <FSharpCoreVersion>10.1.300</FSharpCoreVersion>
     <FSharpCoreImplicitPackageVersion Condition="'$(MSBuildProjectName)' == 'Custard'">$(FSharpCoreVersion)</FSharpCoreImplicitPackageVersion>
+    <!-- The generated oracle is a test fixture, never a package: it ships nothing, so it is not packable, and no pack,
+         nor any tool that lists a repository's packable projects, counts it as a surface. Set here because its
+         project file is held as generated. A package case holds it. -->
+    <IsPackable Condition="'$(MSBuildProjectName)' == 'Custard'">false</IsPackable>
     <!-- Warnings are errors in the code this repository writes. The generated oracle is exempt: its matches are total
          by proof, not by syntax, and the proof leg itself drops FS0025 from its #nowarn line so an incomplete match
          is seen there rather than hidden. -->
@@ -20,9 +24,9 @@
          written to be clean with nullness checking on, which leaves it clean with it off. -->
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
-    <!-- The version the package ships at. 0.1.1 is a DRAFT slot: untagged and unpublished; 0.1.0 is tagged.
-         STABILITY.md heads the slot and records what it holds. -->
-    <Version>0.1.1</Version>
+    <!-- The version the package ships at. 0.2.0 is a DRAFT slot: untagged and unpublished; 0.1.1 is tagged and
+         published. STABILITY.md heads the slot and records what it holds. -->
+    <Version>0.2.0</Version>
     <Authors>Andrew J. Willshire</Authors>
     <Company>Diametrical Ltd</Company>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>

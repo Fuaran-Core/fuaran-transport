@@ -7,6 +7,7 @@ module Fuaran.Transport.Tests.PackageTests
 
 open System
 open System.IO
+open System.Diagnostics
 open System.IO.Compression
 open System.Threading
 open System.Xml.Linq
@@ -69,6 +70,37 @@ let private nuspec (path: string) : XDocument =
     use stream = entry.Open()
     XDocument.Load stream
 
+/// A property of a project as MSBuild evaluates it, read by `dotnet msbuild -getProperty` from the repository root, so
+/// the SDK `global.json` pins evaluates it with `Directory.Build.props` applied. The test host's own MSBuild variables
+/// are not handed down.
+let private evaluated (project: string) (property: string) : string =
+    let start =
+        ProcessStartInfo(
+            "dotnet",
+            $"msbuild \"{project}\" -nologo -getProperty:{property}",
+            WorkingDirectory = root.Value.FullName,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false
+        )
+
+    for key in List.ofSeq start.Environment.Keys do
+        if key.StartsWith("MSBuild", StringComparison.OrdinalIgnoreCase) then
+            start.Environment.Remove key |> ignore
+
+    match Process.Start start with
+    | null -> failwith $"dotnet msbuild did not start evaluating {project}"
+    | run ->
+        use run = run
+        let output = run.StandardOutput.ReadToEnd()
+        run.StandardError.ReadToEnd() |> ignore
+        run.WaitForExit()
+
+        if run.ExitCode <> 0 then
+            failwith $"dotnet msbuild exited {run.ExitCode} evaluating {project}: {output}"
+
+        output.Trim()
+
 /// Every package id the nuspec declares a dependency on, in any target group.
 let dependencyIds (spec: XDocument) : Set<string> =
     spec.Descendants()
@@ -99,6 +131,21 @@ let cases: Case list = [
 
         for file in "Fuaran.Transport.fsproj" :: compiled do
             expect $"fable/{file} is missing from the package" (shipped.Contains $"fable/{file}")
+
+    case "the generated oracle project is not packable, and the pack holds the library alone"
+    <| fun expect ->
+        let oracle = Path.Combine("proofs", "oracle", "Custard.fsproj")
+        equal expect "IsPackable of the oracle" "false" (evaluated oracle "IsPackable")
+
+        let library = Path.Combine("src", "Fuaran.Transport", "Fuaran.Transport.fsproj")
+        equal expect "IsPackable of the library" "true" (evaluated library "IsPackable")
+
+        let packed =
+            Directory.GetFiles(Path.Combine(root.Value.FullName, "artifacts", "pack"), "*.nupkg")
+            |> Array.map (fun path -> FileInfo(path).Name)
+            |> List.ofArray
+
+        equal expect "the packages packed" [ $"Fuaran.Transport.{version ()}.nupkg" ] packed
 
     case "the decision's longest span is TimeSpan.MaxValue in whole milliseconds"
     <| fun expect ->
