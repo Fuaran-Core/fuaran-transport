@@ -26,7 +26,7 @@
   <!-- Fable source distribution: a packable project ships its source and project file under fable/ in the package, so
        a Fable-compiled consumer compiles the package from source beside the lib/ assembly. -->
   <ItemGroup Condition="'$(IsPackable)' == 'true' And '$(MSBuildProjectExtension)' == '.fsproj'">
-    <Content Include="$(MSBuildProjectFile)" PackagePath="fable\" />
-    <Content Include="*.fs" PackagePath="fable\" />
+    <Content Include="$(MSBuildProjectFile)" PackagePath="fable/" />
+    <Content Include="*.fs" PackagePath="fable/" />
   </ItemGroup>
 </Project>
