@@ -25,7 +25,7 @@ than the slot already holds advances it.
 
 ## 0.2.1
 
-A correction. Draft slot: untagged and unpublished. The public surface is that of 0.2.0, name for name: no .NET
+A correction. Released: tagged `v0.2.1` and published to nuget.org on 2026-12-08. The public surface is that of 0.2.0, name for name: no .NET
 surface moved, and a .NET consumer sees no change. It holds one fix (DECISIONS D15):
 
 - **The library's internal UTF-8 helper no longer shadows a consumer's module.** The helper was an internal module named
