@@ -25,6 +25,7 @@ let private tests =
         ofCases "Decision" DecisionTests.cases
         ofCases "Loop" LoopTests.cases
         ofCases "Bytes" BytesTests.cases
+        ofCases "NameCollision" Fuaran.Transport.Tests.Collision.NameCollisionTests.cases
         ofCases "Package" PackageTests.cases
         ofCases "Proofs.Oracle" RetryDifferential.cases
         ofCases "Proofs.Ladder" Ladder.cases

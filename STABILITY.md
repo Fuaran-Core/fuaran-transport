@@ -23,6 +23,17 @@ The public surface is every public type and module of the package: `Headers`, `H
 A draft slot (untagged, unpublished) carries an additive change without moving its number; a change of a higher class
 than the slot already holds advances it.
 
+## 0.2.1
+
+A correction. Draft slot: untagged and unpublished. The public surface is that of 0.2.0, name for name: no .NET
+surface moved, and a .NET consumer sees no change. It holds one fix (DECISIONS D15):
+
+- **The library's internal UTF-8 helper no longer shadows a consumer's module.** The helper was an internal module named
+  `Utf8`. Under Fable the package compiles from its sources and `internal` is not enforced, so a consumer compiled
+  under Fable that opens `Fuaran.Transport` and has a `Utf8` module of its own found `Utf8.decode` resolved to the
+  library's. The helper is now `TransportUtf8`. A shared case in the Node runner declares its own `Utf8` beside
+  `open Fuaran.Transport`; under the old name its transpile fails.
+
 ## 0.2.0
 
 Breaking, cut by fuaran-core#785. Released: tagged `v0.2.0` and published to nuget.org on 2026-12-07. `IHttpTransport` gains two members, so every

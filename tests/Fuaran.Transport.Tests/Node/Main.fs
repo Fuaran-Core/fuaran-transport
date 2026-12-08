@@ -13,6 +13,7 @@ let private failed =
     + runAll "decision" DecisionTests.cases
     + runAll "loop" LoopTests.cases
     + runAll "bytes" BytesTests.cases
+    + runAll "name-collision" Fuaran.Transport.Tests.Collision.NameCollisionTests.cases
     + runAll "proofs-oracle" RetryDifferential.cases
 
 if failed > 0 then

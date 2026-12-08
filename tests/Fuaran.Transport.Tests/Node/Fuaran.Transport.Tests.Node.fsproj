@@ -18,6 +18,7 @@
     <Compile Include="../Shared/DecisionTests.fs" />
     <Compile Include="../Shared/LoopTests.fs" />
     <Compile Include="../Shared/BytesTests.fs" />
+    <Compile Include="../Shared/NameCollisionTests.fs" />
     <Compile Include="../Fable/FStarCustard.fs" />
     <Compile Include="../../../proofs/oracle/RetryModel.fs" />
     <Compile Include="../Fable/OracleFingerprint.fs" />

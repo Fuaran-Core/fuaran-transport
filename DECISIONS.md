@@ -302,3 +302,14 @@ holds the oracle's FSharp.Core reference: the project file is held as the prover
 outside. The oracle ships nothing; a tool that lists a repository's packable projects to see what a release changes
 listed it as a surface with no record. A package case evaluates the property and holds it, and holds that the pack
 stage writes the library's package alone.
+
+## D15 — An internal module carries a name of this package's own (2026-12-08)
+
+**Decided.** The internal UTF-8 helper in `Http.fs` is named `TransportUtf8`, not `Utf8`, and an internal module of the
+library takes a name specific to it rather than a common one. Under Fable the package is compiled from its sources and
+`internal` is not enforced, so every internal module is in scope for a consumer that opens `Fuaran.Transport`, and a
+common name shadows the consumer's own module of that name: a consumer compiled under Fable whose own `Utf8.decode`
+answers `string option` stopped compiling, while its .NET build, where `internal` holds, was fine. `private` cannot
+hide a module that other files of the library use, and no attribute hides it from Fable. The rename changes no public
+member, so it is a correction (0.2.1). `NameCollisionTests`, compiled by the .NET host and the Node runner, declares a
+consumer's `Utf8` beside `open Fuaran.Transport` and fails the Fable transpile under the old name.

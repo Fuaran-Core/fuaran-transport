@@ -21,6 +21,7 @@
     <Compile Include="Shared/DecisionTests.fs" />
     <Compile Include="Shared/LoopTests.fs" />
     <Compile Include="Shared/BytesTests.fs" />
+    <Compile Include="Shared/NameCollisionTests.fs" />
     <!-- The model's fingerprint: one file, compiled here, by the Fable oracle and by the Node runner. -->
     <Compile Include="Fable/OracleFingerprint.fs" />
     <Compile Include="Shared/RetryDifferential.fs" />

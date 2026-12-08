@@ -82,10 +82,11 @@ module HttpResponse =
     /// The first value of the named response header (`Headers.tryFind`).
     let tryHeader (name: string) (response: HttpResponse) : string option = Headers.tryFind name response.Headers
 
-/// UTF-8, read the same way on both hosts. A body is decoded as the web platform decodes one: a leading byte order
+/// UTF-8, read the same way on both hosts. Named for this package, not `Utf8`: under Fable the library compiles from its
+/// sources and `internal` is not enforced, so a common name would shadow a consumer's own module of that name. A body is decoded as the web platform decodes one: a leading byte order
 /// mark is dropped (Fable's decoder drops it, and .NET's keeps it, so .NET skips it here), and a sequence that is not
 /// UTF-8 reads as U+FFFD.
-module internal Utf8 =
+module internal TransportUtf8 =
 
     let encode (text: string) : byte[] = Text.Encoding.UTF8.GetBytes text
 
@@ -137,7 +138,7 @@ module HttpByteRequest =
         HttpByteRequest.Method = request.Method
         Url = request.Url
         Headers = request.Headers
-        Body = request.Body |> Option.map Utf8.encode
+        Body = request.Body |> Option.map TransportUtf8.encode
     }
 
 /// One HTTP response whose body is bytes: `HttpResponse` with the body's bytes as they arrived. Its labels are written
@@ -160,7 +161,7 @@ module HttpByteResponse =
     let toText (response: HttpByteResponse) : HttpResponse = {
         StatusCode = response.StatusCode
         Headers = response.Headers
-        Body = Utf8.decode response.Body
+        Body = TransportUtf8.decode response.Body
     }
 
 /// A response whose body is read as it arrives: its status and headers, answered once they have arrived, and a reader
